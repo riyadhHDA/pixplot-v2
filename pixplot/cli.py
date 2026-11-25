@@ -542,8 +542,12 @@ def cmd_wikiart_noms(args) -> int:
         print(f"Artistes : {r['filled']} œuvres « Unknown Artist » complétées par le nom de fichier ; "
               f"{r['disagree']} étiquettes connues différentes du nom de fichier (laissées telles quelles)")
     if args.artemis:
+        from .catalog.artemis import ARTEMIS_DB, build_artemis_db
+
         r = W.import_artemis(conn, s.data_dir, W.artemis_by_file(Path(args.artemis)))
         print(f"ArtEmis : réactions pour {r['artworks']} œuvres, émotion dominante nette pour {r['labelled']}")
+        r_db = build_artemis_db(conn, Path(args.artemis), s.data_dir / ARTEMIS_DB)
+        print(f"Base plein texte ArtEmis : {r_db['utterances']} phrases sur {r_db['artworks']} œuvres ({ARTEMIS_DB})")
     conn.close()
     return 0
 

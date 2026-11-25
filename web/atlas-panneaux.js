@@ -585,6 +585,10 @@ function renderFiche(d) {
         <summary>Mesures visuelles <small>équilibre, symétrie, entropie · Stork</small></summary>
         <div id="fiche-measures-body" class="measures-body"><span class="sub">Cliquez pour calculer…</span></div>
       </details>
+      ${state.searchStatus && state.searchStatus.artemis_cards ? `<details class="measures-box" id="fiche-artemis">
+        <summary>Regards de spectateurs <small>phrases · ArtEmis</small></summary>
+        <div id="fiche-artemis-body" class="measures-body"><span class="sub">Cliquez pour lire…</span></div>
+      </details>` : ""}
       <h4>Œuvres les plus proches</h4>
       ${spaceTabs(d.space)}
       <div class="neighbors">${neigh}</div>
@@ -652,6 +656,28 @@ function renderFiche(d) {
       if (seq !== state.measuresSeq || state.selected !== d.id) return;
       mbox.dataset.loaded = "1";
       body.innerHTML = renderMeasuresBody(m);
+    } catch (err) {
+      if (seq !== state.measuresSeq) return;
+      body.innerHTML = `<span class="sub">Indisponible : ${esc(err.message)}</span>`;
+    }
+  });
+  const abox = $("fiche-artemis");
+  if (abox) abox.addEventListener("toggle", async () => {
+    if (!abox.open || abox.dataset.loaded) return;
+    const seq = ++state.measuresSeq;
+    const body = $("fiche-artemis-body");
+    body.innerHTML = `<span class="sub">Chargement…</span>`;
+    try {
+      const a = await getJSON(`/api/artwork/${d.id}/artemis`);
+      if (seq !== state.measuresSeq || state.selected !== d.id) return;
+      abox.dataset.loaded = "1";
+      if (!a.n || !a.utterances || !a.utterances.length) {
+        body.innerHTML = `<span class="sub">Aucune réaction ArtEmis pour cette œuvre.</span>`;
+        return;
+      }
+      const pills = Object.entries(a.counts_fr || {}).map(([k, v]) => `<span class="artemis-pill">${esc(k)} <b>${v}</b></span>`).join("");
+      const quotes = a.utterances.map((u) => `<blockquote class="artemis-quote"><span class="artemis-emo">${esc(u.emotion_fr || u.emotion)}</span> « ${esc(u.text)} »</blockquote>`).join("");
+      body.innerHTML = `<div class="artemis-pills">${pills}</div>${quotes}<div class="sub" style="margin-top:6px">${a.n} réaction${a.n > 1 ? "s" : ""} en anglais de spectateurs recrutés en ligne (ArtEmis, Achlioptas et al., 2021) — réception subjective, pas description d'historien.</div>`;
     } catch (err) {
       if (seq !== state.measuresSeq) return;
       body.innerHTML = `<span class="sub">Indisponible : ${esc(err.message)}</span>`;

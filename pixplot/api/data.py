@@ -71,6 +71,7 @@ class AtlasData:
     row_of: dict[int, int] = field(default_factory=dict)
     suspect_of: dict[int, list] = field(default_factory=dict)
     _spaces: object = None
+    _artemis: object = None
     _notions_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     @property
@@ -80,6 +81,14 @@ class AtlasData:
             from .spaces import Spaces
             self._spaces = Spaces(self)
         return self._spaces
+
+    @property
+    def artemis(self):
+        """Réactions et phrases de spectateurs d'ArtEmis (si présentes dans ``data/``)."""
+        if self._artemis is None:
+            from ..catalog.artemis import ArtEmisStore
+            self._artemis = ArtEmisStore(self.settings.data_dir)
+        return self._artemis
 
     # ------------------------------------------------------------------ chargement
     @classmethod

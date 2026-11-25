@@ -170,3 +170,10 @@ Table `entries` : `id`, `created`, `updated`, `kind`, `title`, `note`, `artwork_
 | `vectors.npy` | (option) les vecteurs, pour refaire les calculs |
 
 Un changement incompatible de ce contenu fera passer `format_version` à 2.
+
+## Réactions ArtEmis (`<données>/artemis.sqlite`, local seulement)
+
+Construit par `pixplot wikiart-noms --artemis <csv>` (usage de recherche non commerciale, jamais dans git) :
+
+- table `reactions` : `id`, `artwork_id`, `emotion`, `utterance` ;
+- table plein texte FTS5 `reactions_fts` (tokenisation `porter unicode61`) pour la recherche dans les phrases de spectateurs.

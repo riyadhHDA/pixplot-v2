@@ -49,7 +49,9 @@ function wireUI() {
       ? "Décrivez ce que vous cherchez, puis Entrée : « Annonciation dans un jardin »…"
       : e.target.value === "zone"
         ? "Décrivez un détail, puis Entrée : « une auréole », « un crâne », « une main qui bénit »…"
-        : "Rechercher : artiste, style, n° d'œuvre…";
+        : e.target.value === "artemis"
+          ? "Mots des spectateurs ArtEmis (en anglais), puis Entrée : « lonely », « storm », « calm »…"
+          : "Rechercher : artiste, style, n° d'œuvre…";
     $("search").focus();
   });
   $("search-form").addEventListener("submit", (e) => {
@@ -57,6 +59,7 @@ function wireUI() {
     const q = $("search").value.trim();
     if ($("search-mode").value === "text" && q.length >= 2) runTextSearch(q);
     if ($("search-mode").value === "zone" && q.length >= 2) runZoneSearch(q);
+    if ($("search-mode").value === "artemis" && q.length >= 2) runArtemisSearch(q);
   });
   $("search").addEventListener("input", (e) => {
     clearTimeout(t);

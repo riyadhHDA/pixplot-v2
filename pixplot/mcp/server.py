@@ -184,8 +184,15 @@ def create_server(data: AtlasData, engines: SearchEngines | None = None):
         """Fiche d'une œuvre : métadonnées (et leur source), groupe, famille HDBSCAN,
         atypicité, 10 plus proches voisines, provenance du calcul. Pour une œuvre sans date,
         ``date_estimate`` donne une date estimée d'après ses voisines datées, avec une fourchette
-        à 80 % : une piste, pas une datation (ARCHITECTURE § 45)."""
-        return data.artwork(check(artwork_id), k=10)
+        à 80 % : une piste, pas une datation (ARCHITECTURE § 45). Si ArtEmis est présent en local,
+        ``artemis`` donne la répartition des émotions et jusqu'à 5 phrases de spectateurs."""
+        aid = check(artwork_id)
+        out = data.artwork(aid, k=10)
+        if data.artemis.available:
+            art = data.artemis.for_artwork(aid, limit=5)
+            if art:
+                out["artemis"] = art
+        return out
 
     @server.tool()
     def view_artwork(artwork_id: int, size: int = 768):

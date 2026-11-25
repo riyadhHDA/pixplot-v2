@@ -74,6 +74,8 @@ class SearchEngines:
             "region_index": regions.id if regions else None,
             "text": text is not None,
             "text_features": text.id if text else None,
+            "artemis": self.data.artemis.has_db,
+            "artemis_cards": self.data.artemis.available,
         }
 
     # ------------------------------------------------------------------ détail

@@ -14,6 +14,10 @@ DHLab's (2018). It is not a version number. Software versions follow
 Each version is a git tag `vX.Y.Z` and a GitHub release. The number lives in
 `pyproject.toml` and `pixplot/__init__.py`, and `pixplot --version` prints it.
 
+## Unreleased
+
+- **ArtEmis spectator utterances** (`pixplot/catalog/artemis.py`): the 395,381 ArtEmis utterances matched to WikiArt 81k (70,324 works) are indexed locally in `artemis.sqlite` (SQLite FTS5, built in 3 s by `pixplot wikiart-noms --artemis`, never in git). In the Atlas: collapsible "Regards de spectateurs (ArtEmis)" section in the artwork card (`/api/artwork/{id}/artemis`, ~1 ms) and "Réactions (ArtEmis)" search mode (`/api/search/artemis`, 4–17 ms); MCP `get_artwork` passes up to 5 utterances. New format: `artemis.sqlite` (FORMATS).
+
 ## 0.24.0 — 2026-11-25 · Blurry notions and eye-tracking (AVAtt)
 
 - **`pixplot oculometrie`** (Gemini 4 Neon): PixPlot's zones against human gaze (AVAtt, 282 paintings, 121,002 fixations; `--encode-missing` option to cover the 174 works outside WikiArt). The repaired "Why?" lands above chance (NSS +0.31; the old one, −0.23) and matches local contrast, but a plain centre bias does better (+0.53): it shows what two canvases share, not what people look at. `search_zones` follows the query, not salience — and beats the centre bias when queried with the work's title (+0.25 vs +0.14). (ARCHITECTURE § 50)

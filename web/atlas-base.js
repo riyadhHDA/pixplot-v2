@@ -159,6 +159,13 @@ async function init() {
   const zoneOpt = $("search-mode").querySelector('option[value="zone"]');
   zoneOpt.disabled = !state.searchStatus.zones;
   zoneOpt.title = state.searchStatus.zones ? "Chercher une zone d'œuvre avec des mots : « une auréole », « un crâne »" : "Calculez d'abord l'index des zones : pixplot zones";
+  const artOpt = $("search-mode").querySelector('option[value="artemis"]');
+  if (artOpt) {
+    artOpt.disabled = !state.searchStatus.artemis;
+    artOpt.title = state.searchStatus.artemis
+      ? "Chercher dans les phrases des spectateurs d'ArtEmis (en anglais) : « lonely », « storm », « golden light »"
+      : "Importez d'abord ArtEmis : pixplot wikiart-noms --artemis <csv>";
+  }
   buildColorOptions();
   renderGroups();
   computeGroupLabels();

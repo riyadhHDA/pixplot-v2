@@ -4,11 +4,14 @@
 Ce fichier remplace la mémoire propre à chaque assistant : il doit suffire à reprendre le travail
 avec n'importe quel modèle.
 
-*Dernière mise à jour : 25/11/2026 (0.24.0 publiée, AVAtt complet sur 282 peintures).*
+*Dernière mise à jour : 25/11/2026 (0.24.0 publiée ; phrases ArtEmis + recherche FTS5 commitées, non poussées).*
 
 > **Relais (25/11/2026)** : **Gemini 4 Neon est l'intégrateur** sur `main` (dossier `Pixplot V2`).
 > Aucune copie de travail en cours (`pixplot-oculometrie` et branche `gemini/oculometrie` supprimées).
 > **0.24.0** publiée (notions floues § 49, oculométrie AVAtt étendue aux 282 peintures § 50).
+> **Non publié (commité sur `main`)** : phrases des spectateurs d'ArtEmis (`pixplot/catalog/artemis.py`,
+> `data/wikiart81k/artemis.sqlite` : 395 381 phrases sur 70 324 œuvres, construit en 3 s, FTS5 en 4–17 ms,
+> fiche d'œuvre + recherche dans l'Atlas + `get_artwork` MCP).
 
 ## Version publiée
 

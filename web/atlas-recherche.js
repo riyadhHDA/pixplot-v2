@@ -86,6 +86,22 @@ async function runZoneSearch(q) {
   }
 }
 
+async function runArtemisSearch(q) {
+  const seq = panelTurn();
+  showPanel("results", "Réactions (ArtEmis)");
+  $("fiche-body").innerHTML = `<div class="loading">Recherche dans les phrases de spectateurs « ${esc(q)} »…</div>`;
+  try {
+    const res = await getJSON(`/api/search/artemis?q=${encodeURIComponent(q)}&k=60`);
+    if (panelStale(seq)) return;
+    const sub = res.results.length
+      ? `${res.results.length} œuvres affichées · ${fmt(res.total_matches)} phrase${res.total_matches > 1 ? "s" : ""} correspondante${res.total_matches > 1 ? "s" : ""}`
+      : "Aucune phrase trouvée (les réactions ArtEmis sont en anglais)";
+    renderResults({ kind: "artemis", title: `« ${q} »`, sub, results: res.results });
+  } catch (err) {
+    if (!panelStale(seq)) $("fiche-body").innerHTML = `<div class="loading">Échec : ${esc(err.message)}</div>`;
+  }
+}
+
 // ------------------------------------------------------------------ panneau de résultats
 function drawCrop(canvas, id, box, maxH) {
   const img = new Image();
@@ -105,8 +121,11 @@ function renderResults(r) {
   state.lastResults = r;
   const cards = r.results.map((x, n) => `<button class="result" data-id="${x.id}" title="${esc(x.label)}">
       ${r.kind === "region" || r.kind === "zone" ? `<canvas width="300" height="130" data-n="${n}"></canvas>` : `<img src="/api/thumb/256/${x.id}" alt="" loading="lazy">`}
-      <div class="score">${x.score.toFixed(3)} · groupe ${x.cluster}</div>
-      <div class="lbl">${esc(pretty(x.label))}</div></button>`).join("");
+      <div class="score">${r.kind === "artemis"
+        ? `${esc(x.emotion_fr || x.emotion || "")}${x.matches > 1 ? ` · ${x.matches}×` : ""} · groupe ${x.cluster}`
+        : `${x.score.toFixed(3)} · groupe ${x.cluster}`}</div>
+      <div class="lbl">${esc(pretty(x.label))}</div>
+      ${r.kind === "artemis" && x.text ? `<div class="artemis-snip">« ${esc(x.text)} »</div>` : ""}</button>`).join("");
   $("fiche-body").innerHTML = `<div class="results-head"><h3>${esc(r.title)}</h3><div class="sub">${esc(r.sub)}</div>
       ${r.query ? `<canvas id="query-crop" width="360" height="160"></canvas>` : ""}
       <div class="chips" style="margin-top:10px"><button class="chip" id="export-results" title="Dossier .zip : images, métadonnées, relations, résumé pour un LLM">Exporter en Research Pack</button>
@@ -116,14 +135,16 @@ function renderResults(r) {
       ? "Chaque vignette montre la zone de l'œuvre la plus proche du détail tracé (grilles 2×2 et 4×4)."
       : r.kind === "zone"
         ? "Chaque vignette montre la zone de l'œuvre (grilles 2×2 et 4×4) que SigLIP 2 rapproche le plus de la description. Une zone couvre un quart ou un seizième de l'œuvre : le détail est dedans, pas forcément au centre. À vérifier œuvre par œuvre."
-        : "Classement par SigLIP 2 : ressemblance entre la description et l'image, à vérifier œuvre par œuvre."}</div>`;
+        : r.kind === "artemis"
+          ? "Recherche plein texte (FTS5) dans les phrases en anglais de spectateurs recrutés en ligne (ArtEmis, Achlioptas et al., 2021) : réception subjective, pas description d'historien."
+          : "Classement par SigLIP 2 : ressemblance entre la description et l'image, à vérifier œuvre par œuvre."}</div>`;
   if (r.query) drawCrop($("query-crop"), r.query.id, r.query.box, 160);
   if (r.kind === "region" || r.kind === "zone") $("fiche-body").querySelectorAll(".result canvas").forEach((c) => {
     const x = r.results[Number(c.dataset.n)];
     drawCrop(c, x.id, x.box, 130);
   });
   $("fiche-body").querySelectorAll(".result").forEach((b) => b.addEventListener("click", () => select(Number(b.dataset.id), true)));
-  showPanel("results", r.kind === "region" ? "Détails semblables" : r.kind === "zone" ? "Zones décrites" : "Recherche par description");
+  showPanel("results", r.kind === "region" ? "Détails semblables" : r.kind === "zone" ? "Zones décrites" : r.kind === "artemis" ? "Réactions (ArtEmis)" : "Recherche par description");
   state.lastList = () => renderResults(r);
   $("note-results").addEventListener("click", () => addToNotebook({
     kind: r.kind === "region" ? "detail" : "recherche", title: r.kind === "region" ? `Détail de l'œuvre n° ${r.query.id}` : r.title,

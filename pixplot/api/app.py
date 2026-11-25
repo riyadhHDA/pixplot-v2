@@ -158,6 +158,22 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
         except SearchUnavailable as exc:
             raise HTTPException(503, str(exc))
 
+    @app.get("/api/search/artemis")
+    def search_artemis(
+        q: str = Query(..., min_length=2, max_length=300),
+        emotion: str | None = None,
+        k: int = Query(60, ge=1, le=300),
+    ):
+        if not data.artemis.has_db:
+            raise HTTPException(503, "Base plein texte ArtEmis absente : lancez `pixplot wikiart-noms --artemis <csv>`.")
+        res = data.artemis.search(q, emotion=emotion, limit=k, allowed_ids=set(data.row_of))
+        for item in res["results"]:
+            aid = item["id"]
+            row = data.row_of[aid]
+            item["label"] = data.label(aid)
+            item["cluster"] = int(data.clusters[row])
+        return res
+
     @app.get("/api/info")
     def info():
         return data.info()
@@ -263,6 +279,15 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
             measures_cache.pop(next(iter(measures_cache)))
         measures_cache[artwork_id] = out
         return out
+
+    @app.get("/api/artwork/{artwork_id}/artemis")
+    def artwork_artemis(artwork_id: int, limit: int = Query(20, ge=1, le=100)):
+        if artwork_id not in data.row_of:
+            raise HTTPException(404, "Œuvre absente de cette analyse")
+        out = data.artemis.for_artwork(artwork_id, limit=limit)
+        if out is None:
+            return {"id": artwork_id, "n": 0, "counts": {}, "counts_fr": {}, "utterances": [], "partial": False}
+        return {"id": artwork_id, **out}
 
     @app.get("/api/artwork/{artwork_id}")
     def artwork(artwork_id: int, k: int = Query(20, ge=1, le=100), space: str | None = None):

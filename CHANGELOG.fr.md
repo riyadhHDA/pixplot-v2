@@ -14,6 +14,10 @@ Yale DHLab (2018). Ce n'est pas un numéro de version. Les versions du logiciel 
 Chaque version est une étiquette git `vX.Y.Z` et une *release* GitHub. Le numéro est dans
 `pyproject.toml` et `pixplot/__init__.py`, et s'affiche avec `pixplot --version`.
 
+## Non publié
+
+- **Phrases des spectateurs d'ArtEmis** (`pixplot/catalog/artemis.py`) : les 395 381 phrases d'ArtEmis rattachées à WikiArt 81k (70 324 œuvres) sont indexées en local dans `artemis.sqlite` (SQLite FTS5, construit en 3 s par `pixplot wikiart-noms --artemis`, jamais dans git). Dans l'Atlas : bloc pliable « Regards de spectateurs (ArtEmis) » dans la fiche d'œuvre (`/api/artwork/{id}/artemis`, ~1 ms) et mode de recherche « Réactions (ArtEmis) » (`/api/search/artemis`, 4–17 ms) ; `get_artwork` (MCP) transmet jusqu'à 5 phrases. Nouveau format : `artemis.sqlite` (FORMATS).
+
 ## 0.24.0 — 25/11/2026 · Notions floues et oculométrie (AVAtt)
 
 - **`pixplot oculometrie`** (Gemini 4 Neon) : les zones de PixPlot face au regard humain (AVAtt, 282 peintures, 121 002 fixations ; option `--encode-missing` pour couvrir les 174 œuvres hors WikiArt). Le « Pourquoi ? » réparé tombe au-dessus du hasard (NSS +0,31 ; l'ancien, −0,23) et rejoint le contraste local, mais un simple biais vers le centre fait mieux (+0,53) : il montre ce que deux toiles partagent, pas ce qu'on regarde. `search_zones` suit la requête, pas la saillance — et dépasse le biais central quand la requête est le titre de l'œuvre (+0,25 contre +0,14). (ARCHITECTURE § 50)
