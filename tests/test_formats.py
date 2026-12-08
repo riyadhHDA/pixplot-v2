@@ -140,12 +140,12 @@ def test_coherence_conforme():
         assert f"`{token}`" in DOC_FR and f"`{token}`" in DOC_EN, token
 
 
-def test_tuiles_conformes(atlas_env):
+def test_tuiles_conformes(atlas_env, tmp_path):
     from pixplot.analysis.tiles import build_tiles
 
     s, _ = atlas_env
     ana = latest_run("analysis", runs_dir=s.runs_dir)
-    run = build_tiles(ana, s.thumbs_dir, s.runs_dir, max_level=0, tile_size=64, resume=False)
+    run = build_tiles(ana, s.thumbs_dir, tmp_path / "runs", max_level=0, tile_size=64, resume=False)
     meta_path = Path(run.path) / "tiles.json"
     assert meta_path.exists()
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -158,11 +158,18 @@ def test_tuiles_conformes(atlas_env):
     assert (Path(run.path) / "0" / tx / f"{ty}.{meta['format']}").exists()
 
 
-def test_ordre_et_datation_conformes(atlas_env):
+def test_ordre_et_datation_conformes(atlas_env, tmp_path):
+    import shutil
+
     from pixplot.analysis import dating, order
+    from pixplot.runs import Run
 
     s, n = atlas_env
-    ana = latest_run("analysis", runs_dir=s.runs_dir)
+    ana_src = latest_run("analysis", runs_dir=s.runs_dir)
+    ana_copy = tmp_path / ana_src.path.name
+    shutil.copytree(ana_src.path, ana_copy)
+    ana = Run(path=ana_copy, manifest=dict(ana_src.manifest))
+
     p_ord = order.compute(ana, s, workers=1, say=lambda *_: None)
     arr_ord = np.load(p_ord)
     assert p_ord.name == "ordre.npy" and arr_ord.dtype == np.float32 and arr_ord.shape == (n, 2)
