@@ -66,26 +66,38 @@ async function renderCorpus() {
 // ------------------------------------------------------------------ relecture rapide (façon Anki)
 // Une paire à la fois, une touche par décision : Entrée valide, 1–7 choisit le type,
 // R écarte, Espace passe, Z annule, Échap quitte.
-const rv = { queue: [], i: 0, history: [], skipped: new Set(), types: [], stats: null, busy: false };
+const rv = { queue: [], i: 0, history: [], skipped: new Set(), types: [], stats: null, busy: false, seq: 0 };
 const pairKey = (a, b) => `${Math.min(a, b)}-${Math.max(a, b)}`;
 
-async function loadReviewQueue() {
+async function loadReviewQueue(seq) {
   const exclude = [...rv.skipped, ...rv.history.map((h) => pairKey(h.item.a, h.item.b))].join(",");
   const res = await getJSON(`/api/review/queue?limit=30&exclude=${exclude}`);
+  if (seq !== rv.seq) return false;
   rv.queue = res.items; rv.i = 0; rv.types = res.types; rv.stats = res.stats;
+  return true;
 }
 
 async function openReviewSession() {
+  const seq = ++rv.seq;
+  rv.busy = true;
   $("review").hidden = false;
   $("rv-card").innerHTML = `<div class="loading">Préparation de la file…</div>`;
-  rv.history = []; rv.skipped = new Set();
-  try { await loadReviewQueue(); } catch (err) {
+  rv.queue = []; rv.i = 0; rv.history = []; rv.skipped = new Set();
+  try {
+    if (!await loadReviewQueue(seq)) return;
+  } catch (err) {
+    if (seq !== rv.seq) return;
+    rv.busy = false;
     $("rv-card").innerHTML = `<div class="loading">${esc(err.message)}</div>`; return;
   }
-  showReviewCard();
+  if (seq !== rv.seq) return;
+  rv.busy = false;
+  await showReviewCard(seq);
 }
 
 function closeReviewSession() {
+  rv.seq++;
+  rv.busy = false;
   $("review").hidden = true;
   if (state.panel === "pairs" && state.lastList) state.lastList();
 }
@@ -101,12 +113,17 @@ function renderReviewStats() {
     `<span class="${s.by_type[t.key] ? "" : "zero"}" title="${esc(t.label)}">${n + 1}·${s.by_type[t.key] || 0}</span>`).join("");
 }
 
-async function showReviewCard() {
+async function showReviewCard(seq = rv.seq) {
+  if (seq !== rv.seq) return;
   renderReviewStats();
   if (rv.i >= rv.queue.length) {
     // fin du lot : on recharge la file, et rien d'autre ne part pendant ce temps (une seule requête)
     rv.busy = true;
-    try { await loadReviewQueue(); } catch (err) { /* garde l'écran de fin */ } finally { rv.busy = false; }
+    try {
+      if (!await loadReviewQueue(seq)) return;
+    } catch (err) { /* garde l'écran de fin */ }
+    if (seq !== rv.seq) return;
+    rv.busy = false;
     if (!rv.queue.length) {
       $("rv-card").innerHTML = `<div class="rv-end"><h3>Plus rien à relire pour l'instant</h3>
         <p>Toutes les paires proposées et les désaccords disponibles ont été vus. Pour en avoir d'autres :
@@ -149,6 +166,7 @@ async function showReviewCard() {
 
 async function reviewDecide(decision, n) {
   if (rv.busy || rv.i >= rv.queue.length) return;
+  const seq = rv.seq;
   const it = rv.queue[rv.i];
   const type = decision === "valider" ? (rv.types[n] || {}).key : it.type;
   if (!type) { toast("Choisissez la sorte de ressemblance (touches 1 à 8)"); return; }
@@ -157,12 +175,16 @@ async function reviewDecide(decision, n) {
   rv.busy = true;
   try {
     const out = await (await sendJSON("/api/review", body)).json();
+    if (seq !== rv.seq) return;
     rv.stats = out.stats;
     rv.history.push({ item: it, body });
     rv.i++;
-  } catch (err) { toast(`Échec : ${err.message}`); rv.busy = false; return; }
+  } catch (err) {
+    if (seq === rv.seq) { toast(`Échec : ${err.message}`); rv.busy = false; }
+    return;
+  }
   rv.busy = false;
-  await showReviewCard();
+  await showReviewCard(seq);
 }
 
 function reviewSkip() {
@@ -170,21 +192,26 @@ function reviewSkip() {
   const it = rv.queue[rv.i];
   rv.skipped.add(pairKey(it.a, it.b));
   rv.i++;
-  showReviewCard();
+  showReviewCard(rv.seq);
 }
 
 async function reviewUndo() {
   if (rv.busy || !rv.history.length) return;
+  const seq = rv.seq;
   const last = rv.history.pop();
   rv.busy = true;
   try {
     const out = await (await sendJSON("/api/review/undo", last.body)).json();
+    if (seq !== rv.seq) return;
     rv.stats = out.stats;
     rv.queue.splice(rv.i, 0, last.item);
     toast("Décision annulée");
-  } catch (err) { rv.history.push(last); toast(`Échec : ${err.message}`); rv.busy = false; return; }
+  } catch (err) {
+    if (seq === rv.seq) { rv.history.push(last); toast(`Échec : ${err.message}`); rv.busy = false; }
+    return;
+  }
   rv.busy = false;
-  await showReviewCard();
+  await showReviewCard(seq);
 }
 
 function reviewKeys(e) {
@@ -275,11 +302,15 @@ async function renderPairs(status) {
   body.querySelectorAll(".pair-item").forEach((li) => {
     const p = items[Number(li.dataset.n)];
     li.querySelectorAll("[data-set]").forEach((b) => b.addEventListener("click", async () => {
+      b.disabled = true;
       try {
         await sendJSON("/api/pairs", { a: p.a, b: p.b, type: p.type, status: b.dataset.set, source: p.source, note: p.note });
         toast(b.dataset.set === "validée" ? "Paire validée" : "Paire rejetée");
-        renderPairs(status);
-      } catch (err) { toast(`Échec : ${err.message}`); }
+        if (!panelStale(seq)) renderPairs(status);
+      } catch (err) {
+        b.disabled = false;
+        toast(`Échec : ${err.message}`);
+      }
     }));
     li.querySelector("[data-compare]").addEventListener("click", () => {
       state.compare = [p.a, p.b]; saveCompare(); openCompare();

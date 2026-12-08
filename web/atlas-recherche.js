@@ -94,7 +94,7 @@ async function runArtemisSearch(q) {
     const res = await getJSON(`/api/search/artemis?q=${encodeURIComponent(q)}&k=60`);
     if (panelStale(seq)) return;
     const sub = res.results.length
-      ? `${res.results.length} œuvres affichées · ${fmt(res.total_matches)} phrase${res.total_matches > 1 ? "s" : ""} correspondante${res.total_matches > 1 ? "s" : ""}`
+      ? `${res.results.length} œuvres affichées · ${res.total_matches.toLocaleString("fr-FR")} phrase${res.total_matches > 1 ? "s" : ""} correspondante${res.total_matches > 1 ? "s" : ""}`
       : "Aucune phrase trouvée (les réactions ArtEmis sont en anglais)";
     renderResults({ kind: "artemis", title: `« ${q} »`, sub, results: res.results });
   } catch (err) {

@@ -33,7 +33,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const pretty = (v) => String(v ?? "").replace(/_/g, " ").replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 const state = {
-  searchSeq: 0, searchTimer: null, conceptSeq: 0, measuresSeq: 0, panelSeq: 0, colorSeq: 0, notionsSeq: 0,
+  searchSeq: 0, searchTimer: null, conceptSeq: 0, measuresSeq: 0, artemisSeq: 0, compareSeq: 0, panelSeq: 0, colorSeq: 0, notionsSeq: 0,
   conceptAxes: { x: "sacré", y: "profane", corr: null },
   info: null, map: null, clusters: [], n: 0, comm: {}, notionsData: null,
   positions: null, rowOf: new Map(),

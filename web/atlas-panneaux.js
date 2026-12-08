@@ -230,14 +230,24 @@ function toggleCompare(id) {
   return i < 0;
 }
 
+function closeCompare() {
+  state.compareSeq++;
+  clearWhy();
+  $("compare").hidden = true;
+}
+
 async function openCompare() {
   if (state.compare.length < 2) { toast("Ajoutez au moins deux œuvres (bouton « Comparer » d'une fiche)"); return; }
+  const seq = ++state.compareSeq;
+  clearWhy();
   $("compare").hidden = false;
   $("compare-body").innerHTML = `<div class="loading">Chargement…</div>`;
   let res;
   try { res = await getJSON(`/api/compare?ids=${state.compare.join(",")}`); } catch (err) {
+    if (seq !== state.compareSeq) return;
     $("compare-body").innerHTML = `<div class="loading">Échec : ${esc(err.message)}</div>`; return;
   }
+  if (seq !== state.compareSeq) return;
   const n = res.ids.length;
   const cols = res.artworks.map((a, k) => {
     const meta = Object.entries(a.metadata).filter(([, v]) => v).map(([key, v]) =>
@@ -258,6 +268,7 @@ async function openCompare() {
   const head = spaces.map((s) => `<th title="${esc([s.about, s.card && `Entraîné sur : ${s.card.trained_on}`, ...((s.card || {}).biases || []).map((b) => `Biais : ${b}`)].filter(Boolean).join(" · "))}">${esc(SPACE_SHORT[s.key] || s.label)}${s.experimental ? " <small>essai</small>" : ""}</th>`).join("");
   let ref = { types: [], pairs: [] };
   try { ref = await getJSON(`/api/pairs?ids=${res.ids.join(",")}`); } catch (_) { /* banc d'essai indisponible */ }
+  if (seq !== state.compareSeq) return;
   const typeLabel = Object.fromEntries(ref.types.map((t) => [t.key, t.label]));
   const annotations = (a, b) => ref.pairs.filter((p) =>
     (p.a === res.ids[a] && p.b === res.ids[b]) || (p.a === res.ids[b] && p.b === res.ids[a]));
@@ -290,10 +301,10 @@ async function openCompare() {
       les décrit (SigLIP 2), palette (couleur), facture (touche). Les valeurs ne sont pas des probabilités et ne se comparent
       qu'à l'intérieur d'une même colonne.</p></div>`;
   $("compare-body").querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => {
-    $("compare").hidden = true; select(Number(b.dataset.open), true);
+    closeCompare(); select(Number(b.dataset.open), true);
   }));
   $("compare-body").querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => {
-    toggleCompare(Number(b.dataset.remove)); if (state.compare.length >= 2) openCompare(); else $("compare").hidden = true;
+    toggleCompare(Number(b.dataset.remove)); if (state.compare.length >= 2) openCompare(); else closeCompare();
   }));
   $("compare-body").querySelectorAll("[data-why]").forEach((btn) => btn.addEventListener("click", () => {
     const [a, b] = btn.dataset.why.split(",").map(Number);
@@ -657,19 +668,19 @@ function renderFiche(d) {
       mbox.dataset.loaded = "1";
       body.innerHTML = renderMeasuresBody(m);
     } catch (err) {
-      if (seq !== state.measuresSeq) return;
+      if (seq !== state.measuresSeq || state.selected !== d.id) return;
       body.innerHTML = `<span class="sub">Indisponible : ${esc(err.message)}</span>`;
     }
   });
   const abox = $("fiche-artemis");
   if (abox) abox.addEventListener("toggle", async () => {
     if (!abox.open || abox.dataset.loaded) return;
-    const seq = ++state.measuresSeq;
+    const seq = ++state.artemisSeq;
     const body = $("fiche-artemis-body");
     body.innerHTML = `<span class="sub">Chargement…</span>`;
     try {
       const a = await getJSON(`/api/artwork/${d.id}/artemis`);
-      if (seq !== state.measuresSeq || state.selected !== d.id) return;
+      if (seq !== state.artemisSeq || state.selected !== d.id) return;
       abox.dataset.loaded = "1";
       if (!a.n || !a.utterances || !a.utterances.length) {
         body.innerHTML = `<span class="sub">Aucune réaction ArtEmis pour cette œuvre.</span>`;
@@ -679,7 +690,7 @@ function renderFiche(d) {
       const quotes = a.utterances.map((u) => `<blockquote class="artemis-quote"><span class="artemis-emo">${esc(u.emotion_fr || u.emotion)}</span> « ${esc(u.text)} »</blockquote>`).join("");
       body.innerHTML = `<div class="artemis-pills">${pills}</div>${quotes}<div class="sub" style="margin-top:6px">${a.n} réaction${a.n > 1 ? "s" : ""} en anglais de spectateurs recrutés en ligne (ArtEmis, Achlioptas et al., 2021) — réception subjective, pas description d'historien.</div>`;
     } catch (err) {
-      if (seq !== state.measuresSeq) return;
+      if (seq !== state.artemisSeq || state.selected !== d.id) return;
       body.innerHTML = `<span class="sub">Indisponible : ${esc(err.message)}</span>`;
     }
   });

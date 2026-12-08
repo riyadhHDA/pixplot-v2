@@ -112,8 +112,8 @@ function wireUI() {
     state.placeTimer = setTimeout(() => setLayout("geo"), 120);
   });
   $("open-compare").addEventListener("click", openCompare);
-  $("compare-close").addEventListener("click", () => { $("compare").hidden = true; });
-  $("compare-clear").addEventListener("click", () => { state.compare = []; saveCompare(); $("compare").hidden = true; });
+  $("compare-close").addEventListener("click", closeCompare);
+  $("compare-clear").addEventListener("click", () => { state.compare = []; saveCompare(); closeCompare(); });
   $("compare-export").addEventListener("click", (e) => exportPack({
     ids: state.compare, title: "Comparaison",
     selection: { "méthode": "comparaison d'œuvres choisies dans l'Atlas" },
@@ -169,7 +169,7 @@ function wireUI() {
     if (e.key === "Escape") {
       if (!help.hidden) setHelp(false);
       else if (!menu.hidden) setMenu(false);
-      else if (!$("compare").hidden) $("compare").hidden = true;
+      else if (!$("compare").hidden) closeCompare();
       else if (narrow() && root.classList.contains("groups-open")) setGroups(false);
       else closeFiche();
       if (typing) document.activeElement.blur();
