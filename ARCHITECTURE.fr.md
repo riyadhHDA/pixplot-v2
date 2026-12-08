@@ -2402,3 +2402,53 @@ explication ») est juste. Banc gardé (`pixplot oculometrie`, option `--encode-
 
 **Limites.** Observateurs non spécialistes en regard libre, pas un historien qui cherche une attribution ; grille
 4 × 4 fixe.
+
+## 51. Re-classement interactif Rocchio : mesure simulée et affinage des voisines (08/12/2026)
+
+**Question** (Gemini 4 Neon, `docs/handoff/gemini-rocchio.md`, `pixplot pairs rocchio`). Quand l'historien marque
+des voisines « plus comme celle-ci » (pertinentes $P$) et « moins comme celle-ci » (non pertinentes $N$) pour
+recalculer la requête $q' = \operatorname{norm}(\alpha\, q + \beta\,\overline{P} - \gamma\,\overline{N})$ dans le
+regard choisi (sans GPU ; d'après Rocchio 1971 et *Human-centric CBIR for the Visual Arts*, arXiv 2612.03723), la
+cible remonte-t-elle vraiment plus haut qu'avec des marquages au hasard ?
+
+**Méthode.** Sur les 978 paires `validée` hors `temoin` de `data/wikiart81k/bench/pairs.csv` (128 annotées, dont
+les 104 de `bench/wikiart81k_pairs.csv`, et 850 tirées des métadonnées), partagées **50/50 par paire** (487 réglage,
+491 test, stratifié par origine et type, graine 0 ; les deux sens A→B et B→A restent dans la même moitié). Pour
+chaque requête dont la cible B est au-delà du rang 10, un utilisateur simulé parcourt les 20 premières voisines
+(hors A et hors cible B, jamais divulguée) pendant 1 à 3 tours et marque comme pertinentes celles qui partagent
+l'attribut de B selon le type de paire (`artist` pour `meme_main`, `style` pour `meme_facture` et `meme_palette`,
+`genre` sinon avec repli sur `style`). Les poids $(\alpha=1, \beta, \gamma)$ sont choisis sur une grille de 30
+couples sur la moitié de réglage, puis évalués sur la moitié de test face à un **témoin hasard** qui tire au hasard
+les mêmes effectifs $(n_+, n_-)$ dans le top 20. Intervalles de confiance à 95 % appariés par bootstrap sur les
+paires (2 000 tirages). Rapport : `data/wikiart81k/bench/rocchio/rocchio_report_dinov3_vitb16_20261116-111508.json`.
+
+| Regard (α, β, γ réglés) | Origine (n req., paires) | Rang méd. avant → T3 (témoin) | Centile avant → T3 | Δ vs témoin [IC 95 %] | *p* |
+|---|---|---|---|---|---|
+| **Forme** (1,0 ; 0,75 ; 0,75) | Annotées (106 ; 60) | 11 677 → 11 924 (12 195) | 0,647 → 0,671 | +0,0121 [−0,0065 ; +0,0315] | 0,207 |
+| **Forme** (1,0 ; 0,75 ; 0,75) | Métadonnées (847 ; 425) | 16 054 → 13 618 (16 409) | 0,726 → 0,749 | **+0,0215 [+0,0158 ; +0,0273]** | < 0,001 |
+| **Sujet** (1,0 ; 1,0 ; 0,75) | Annotées (106 ; 60) | 17 194 → 14 722 (16 652) | 0,654 → 0,694 | **+0,0236 [+0,0116 ; +0,0367]** | < 0,001 |
+| **Sujet** (1,0 ; 1,0 ; 0,75) | Métadonnées (848 ; 425) | 10 410 → 8 253 (10 250) | 0,779 → 0,804 | **+0,0276 [+0,0227 ; +0,0327]** | < 0,001 |
+| **Couleur** (1,0 ; 1,0 ; 0,75) | Annotées (114 ; 61) | 47 536 → 49 379 (47 824) | 0,428 → 0,427 | −0,0053 [−0,0167 ; +0,0062] | 0,408 |
+| **Couleur** (1,0 ; 1,0 ; 0,75) | Métadonnées (850 ; 425) | 31 334 → 28 888 (30 430) | 0,590 → 0,600 | **+0,0096 [+0,0043 ; +0,0151]** | 0,001 |
+| **Touche** (1,0 ; 2,0 ; 0,75) | Annotées (113 ; 62) | 18 801 → 21 542 (22 680) | 0,576 → 0,582 | +0,0076 [−0,0071 ; +0,0239] | 0,335 |
+| **Touche** (1,0 ; 2,0 ; 0,75) | Métadonnées (845 ; 423) | 20 454 → 16 534 (19 997) | 0,688 → 0,720 | **+0,0333 [+0,0266 ; +0,0401]** | < 0,001 |
+
+**Lecture.** Le gain est net et reproductible hors échantillon : sur les paires métadonnées, l'IC à 95 % exclut
+zéro contre « avant » et contre le témoin hasard dans les **quatre regards** (*p* ≤ 0,001), avec 64 à 79 % des
+requêtes rapprochées de la cible en forme, sujet et touche (`meme_main`, `meme_facture`, `meme_sujet`). Sur les
+paires annotées, le regard **sujet** franchit aussi le témoin hasard aux trois tours (T1 +0,0140, T2 +0,0168,
+T3 +0,0236, *p* ≤ 0,001 ; rang médian 17 194 → 11 642 dès le tour 1). L'essentiel du gain intervient aux tours 1 et
+2 ; le R@10 bouge peu (0,1 à 0,9 %) car une cible partie au rang 10 000–20 000 gagne 2 000 à 3 900 places sans
+entrer dans les 10 premières.
+
+**Décision et interface.** Critère rempli : route `POST /api/refine` (`ids`, `space`/`regard`,
+`relevant`/`pertinentes`, `irrelevant`/`non_pertinentes` ; défauts $\alpha=1{,}0, \beta=0{,}75, \gamma=0{,}5$) et
+boutons « + » / « − » sur chaque voisine dans la fiche de l'Atlas, suivis de « Affiner » et « Réinitialiser »
+(accessibles au clavier, hors regard `posture`). Un bandeau rappelle que la liste affinée est une piste calculée
+d'après les choix de l'utilisateur, pas une vérité du corpus.
+
+**Limites.** L'utilisateur simulé ne voit que les étiquettes WikiArt (`artist`, `style`, `genre`), pas l'image :
+c'est un mauvais substitut pour les paires purement visuelles (`meme_palette`, `meme_composition`), ce qui explique
+l'absence de gain mesuré en `couleur` et `touche` sur les paires annotées. En usage réel, un historien juge à l'œil
+mais marque rarement 20 œuvres d'un coup ; des poids modérés ($\beta=0{,}75, \gamma=0{,}5$) évitent de renverser la
+requête après un ou deux rejets. Non applicable au regard `posture` (appariement multi-figures).

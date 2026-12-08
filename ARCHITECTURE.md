@@ -2266,3 +2266,52 @@ centre bias.
 is right. Benchmark kept (`pixplot oculometrie`, `--encode-missing` option to cover all of AVAtt).
 
 **Limits.** Non-specialist observers in free viewing, not a historian looking for an attribution; fixed 4 × 4 grid.
+
+## 51. Interactive Rocchio re-ranking: simulated benchmark and neighbour refinement (2026-12-08)
+
+**Question** (Gemini 4 Neon, `docs/handoff/gemini-rocchio.md`, `pixplot pairs rocchio`). When a historian marks
+neighbours as "more like this" (relevant $P$) and "less like this" (irrelevant $N$) to recompute the query vector
+$q' = \operatorname{norm}(\alpha\, q + \beta\,\overline{P} - \gamma\,\overline{N})$ in the chosen regard (no GPU;
+after Rocchio 1971 and *Human-centric CBIR for the Visual Arts*, arXiv 2612.03723), does the target move closer than
+under random markings?
+
+**Method.** On the 978 validated non-control pairs in `data/wikiart81k/bench/pairs.csv` (128 annotated, including
+the 104 from `bench/wikiart81k_pairs.csv`, and 850 metadata pairs), split **50/50 by pair** (487 tuning, 491 test,
+stratified by origin and type, seed 0; both directions A→B and B→A stay in the same half). For every query whose
+target B starts beyond rank 10, a simulated user inspects the top 20 neighbours (excluding A and target B, never
+leaked) over 1 to 3 rounds and marks as relevant those sharing B's attribute for that pair type (`artist` for
+`meme_main`, `style` for `meme_facture` and `meme_palette`, `genre` otherwise with fallback to `style`). Weights
+$(\alpha=1, \beta, \gamma)$ are selected on a 30-point grid on the tuning half, then evaluated on the held-out test
+half against a **random control** drawing the exact same counts $(n_+, n_-)$ at random from the top 20. Paired 95%
+confidence intervals by bootstrap over pairs (2,000 draws). Report:
+`data/wikiart81k/bench/rocchio/rocchio_report_dinov3_vitb16_20261116-111508.json`.
+
+| Regard (tuned α, β, γ) | Origin (n queries, pairs) | Median rank before → R3 (control) | Percentile before → R3 | Δ vs control [95% CI] | *p* |
+|---|---|---|---|---|---|
+| **Form** (1.0, 0.75, 0.75) | Annotated (106, 60) | 11,677 → 11,924 (12,195) | 0.647 → 0.671 | +0.0121 [−0.0065, +0.0315] | 0.207 |
+| **Form** (1.0, 0.75, 0.75) | Metadata (847, 425) | 16,054 → 13,618 (16,409) | 0.726 → 0.749 | **+0.0215 [+0.0158, +0.0273]** | < 0.001 |
+| **Subject** (1.0, 1.0, 0.75) | Annotated (106, 60) | 17,194 → 14,722 (16,652) | 0.654 → 0.694 | **+0.0236 [+0.0116, +0.0367]** | < 0.001 |
+| **Subject** (1.0, 1.0, 0.75) | Metadata (848, 425) | 10,410 → 8,253 (10,250) | 0.779 → 0.804 | **+0.0276 [+0.0227, +0.0327]** | < 0.001 |
+| **Colour** (1.0, 1.0, 0.75) | Annotated (114, 61) | 47,536 → 49,379 (47,824) | 0.428 → 0.427 | −0.0053 [−0.0167, +0.0062] | 0.408 |
+| **Colour** (1.0, 1.0, 0.75) | Metadata (850, 425) | 31,334 → 28,888 (30,430) | 0.590 → 0.600 | **+0.0096 [+0.0043, +0.0151]** | 0.001 |
+| **Touch** (1.0, 2.0, 0.75) | Annotated (113, 62) | 18,801 → 21,542 (22,680) | 0.576 → 0.582 | +0.0076 [−0.0071, +0.0239] | 0.335 |
+| **Touch** (1.0, 2.0, 0.75) | Metadata (845, 423) | 20,454 → 16,534 (19,997) | 0.688 → 0.720 | **+0.0333 [+0.0266, +0.0401]** | < 0.001 |
+
+**Reading.** The gain is clear and reproducible out of sample: on metadata pairs, the 95% CI excludes zero against
+both "before" and the random control in **all four regards** (*p* ≤ 0.001), with 64 to 79% of queries moving closer
+to the target in form, subject and touch (`meme_main`, `meme_facture`, `meme_sujet`). On annotated pairs, the
+**subject** regard also beats the random control across all three rounds (R1 +0.0140, R2 +0.0168, R3 +0.0236,
+*p* ≤ 0.001; median rank 17,194 → 11,642 at round 1). Most of the gain occurs in rounds 1 and 2; R@10 barely moves
+(0.1 to 0.9%) because a target starting at rank 10,000–20,000 climbs 2,000 to 3,900 places without entering the top 10.
+
+**Decision and interface.** Criterion met: `POST /api/refine` endpoint (`ids`, `space`/`regard`,
+`relevant`/`pertinentes`, `irrelevant`/`non_pertinentes`; defaults $\alpha=1.0, \beta=0.75, \gamma=0.5$) and "+" /
+"−" buttons on each neighbour in the Atlas panel, followed by "Affiner" (Refine) and "Réinitialiser" (Reset),
+keyboard-accessible (disabled on `posture`). A banner reminds the user that the refined list is a lead computed from
+their choices, not a ground truth of the corpus.
+
+**Limits.** The simulated user sees only WikiArt labels (`artist`, `style`, `genre`), not the image: a poor proxy for
+purely visual pairs (`meme_palette`, `meme_composition`), explaining the lack of measured gain in `colour` and
+`touch` on annotated pairs. In real use, a historian judges by eye but seldom marks 20 works at once; moderate
+weights ($\beta=0.75, \gamma=0.5$) avoid flipping the query after one or two rejections. Not applicable to the
+multi-figure `posture` regard.
