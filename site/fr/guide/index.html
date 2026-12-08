@@ -51,8 +51,10 @@
         <div class="role"><span class="who">Un assistant</span><p>Interroge le corpus, monte des planches et propose des pistes.</p></div>
         <div class="role"><span class="who">Vous</span><p>Regardez les images, vérifiez les sources et tranchez.</p></div>
       </div>
-      <p>Le jeu d'essai habituel (WikiArt) est rempli par des bénévoles : la moitié des œuvres n'a pas d'artiste
-        renseigné, la peinture occidentale y est ultra-majoritaire, et il n'y a ni dates ni lieux. Ouvrez le panneau
+      <p>Le jeu d'essai habituel (WikiArt) est rempli par des bénévoles : dans sa version brute
+        (<code>huggan/wikiart</code>), la moitié des œuvres n'a pas d'artiste renseigné et il n'y a ni dates ni lieux ;
+        même après enrichissement par MMArt (<code>pixplot wikiart-noms</code>), environ 8 % restent sans artiste, 30 %
+        sans date, les lieux manquent et la peinture occidentale reste ultra-majoritaire. Ouvrez le panneau
         <b>Corpus</b> (touche <kbd>I</kbd>) pour voir ces manques avant d'interpréter une tendance générale.</p>
     </div>
   </section>
@@ -122,8 +124,9 @@
       <h3>3. Chercher un motif ou un détail</h3>
       <p>Pour repérer un objet précis (auréole, crâne, main qui bénit, drapé) sans passer par le titre.</p>
       <ol class="steps">
-        <li><b>Avec des mots</b> : choisissez le mode <i>Zone décrite</i> (« une auréole », « a skull », « une main
-          tenant une lettre »). La recherche porte sur 1,6 million de zones découpées.</li>
+        <li><b>Avec des mots</b> : choisissez le mode <i>Zone décrite</i> (« a skull », « a golden halo around the head
+          of a saint », « a hand holding a letter »). La recherche porte sur 1,6 million de zones découpées ; pour les
+          zones, les phrases en anglais marchent mieux.</li>
         <li><b>À partir d'une image</b> : sur la fiche d'une œuvre, cliquez sur <b>Chercher un détail</b> et tracez un
           cadre autour du motif.</li>
         <li><b>Pour une scène complète</b> : passez en mode <i>Description</i> (« nature morte avec un crâne et une

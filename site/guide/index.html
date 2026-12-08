@@ -51,9 +51,11 @@
         <div class="role"><span class="who">An assistant</span><p>Queries the corpus, builds comparison plates and suggests leads.</p></div>
         <div class="role"><span class="who">You</span><p>Look at the images, verify the sources and make the call.</p></div>
       </div>
-      <p>The default test set (WikiArt) is crowdsourced: half the works have no artist listed, Western painting makes
-        up almost the entire dataset, and dates and locations are missing. Open the <b>Corpus</b> panel (key
-        <kbd>I</kbd>) to check those gaps before generalising from a map.</p>
+      <p>The default test set (WikiArt) is crowdsourced: in its raw form (<code>huggan/wikiart</code>), half the works
+        have no artist listed and dates and locations are missing; even after enrichment from MMArt
+        (<code>pixplot wikiart-noms</code>), about 8% still have no artist, 30% have no date, locations are missing and
+        Western painting makes up almost the entire dataset. Open the <b>Corpus</b> panel (key <kbd>I</kbd>) to check
+        those gaps before generalising from a map.</p>
     </div>
   </section>
 
@@ -123,8 +125,9 @@
       <h3>3. Searching for a motif or detail</h3>
       <p>Find a specific object (halo, skull, blessing hand, drapery) without relying on titles.</p>
       <ol class="steps">
-        <li><b>With words</b>: pick <i>Described zone</i> mode ("a halo", "a skull", "a hand holding a letter"). This
-          searches across 1.6 million cropped regions.</li>
+        <li><b>With words</b>: pick <i>Described zone</i> mode ("a skull", "a golden halo around the head of a saint",
+          "a hand holding a letter"). This searches across 1.6 million cropped regions; for zones, English descriptions
+          work best.</li>
         <li><b>From an image</b>: open a work's record, click <b>Search a detail</b> and draw a box around the motif.</li>
         <li><b>For a whole scene</b>: switch to <i>Description</i> mode ("a still life with a skull and a candle").</li>
       </ol>
