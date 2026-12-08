@@ -52,15 +52,56 @@ function setupDeck() {
   renderLegend();
 }
 
-function pickRowAt(wx, wy) {
-  // Sur les tuiles (image précalculée), on retrouve l'œuvre sous le pointeur en parcourant
-  // les positions en ordre inverse (l'œuvre dessinée en dernier est au-dessus).
-  const half = Math.max(state.iconSize * 0.55, 6 / Math.pow(2, state.viewState.zoom));
-  const pos = state.positions;
-  for (let r = state.n - 1; r >= 0; r--) {
-    if (Math.abs(pos[2 * r] - wx) <= half && Math.abs(pos[2 * r + 1] - wy) <= half) return r;
+// Grille uniforme pour retrouver l'œuvre sous le pointeur en vue Tuiles sans parcourir tout le
+// corpus à chaque mouvement de souris. Chaque case tient une liste chaînée (head / next) en
+// ordre de rang décroissant : résultat identique au balayage linéaire (dernier dessiné au-dessus).
+const PICK_GRID = 128;
+let pickGrid = null;
+
+function ensurePickGrid() {
+  const ver = state.posVersion || 0;
+  if (pickGrid && pickGrid.ver === ver && pickGrid.n === state.n) return pickGrid;
+  const n = state.n, pos = state.positions;
+  const G = PICK_GRID, cell = (2 * WORLD) / G;
+  const head = new Int32Array(G * G).fill(-1);
+  const next = new Int32Array(n).fill(-1);
+  for (let r = 0; r < n; r++) {
+    const x = pos[2 * r], y = pos[2 * r + 1];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const gx = Math.max(0, Math.min(G - 1, Math.floor((x + WORLD) / cell)));
+    const gy = Math.max(0, Math.min(G - 1, Math.floor((y + WORLD) / cell)));
+    const idx = gy * G + gx;
+    next[r] = head[idx];
+    head[idx] = r;
   }
-  return -1;
+  pickGrid = { ver, n, G, cell, head, next };
+  return pickGrid;
+}
+
+function pickRowAt(wx, wy) {
+  // Sur les tuiles (image précalculée), on retrouve l'œuvre sous le pointeur dans les cases
+  // voisines (l'œuvre de rang le plus élevé, dessinée en dernier, est au-dessus).
+  if (!state.n) return -1;
+  const half = Math.max(state.iconSize * 0.55, 6 / Math.pow(2, state.viewState.zoom));
+  const { G, cell, head, next } = ensurePickGrid();
+  const pos = state.positions;
+  const x0 = Math.max(0, Math.min(G - 1, Math.floor((wx - half + WORLD) / cell)));
+  const x1 = Math.max(0, Math.min(G - 1, Math.floor((wx + half + WORLD) / cell)));
+  const y0 = Math.max(0, Math.min(G - 1, Math.floor((wy - half + WORLD) / cell)));
+  const y1 = Math.max(0, Math.min(G - 1, Math.floor((wy + half + WORLD) / cell)));
+  let best = -1;
+  for (let gy = y0; gy <= y1; gy++) {
+    const rowOff = gy * G;
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let r = head[rowOff + gx]; r > best; r = next[r]) {
+        if (Math.abs(pos[2 * r] - wx) <= half && Math.abs(pos[2 * r + 1] - wy) <= half) {
+          best = r;
+          break; // rang décroissant dans la case : aucun r inférieur ne peut battre best
+        }
+      }
+    }
+  }
+  return best;
 }
 
 function pickedId(info) {
@@ -216,15 +257,41 @@ const hdWorkers = [];
 const hdJobs = new Map();
 let hdJobId = 0;
 
+function hdFailWorker(workerIndex, err) {
+  // Un worker en erreur ne doit pas laisser ses lots bloqués dans hdActive / t.pending.
+  const failed = [];
+  for (const [job, info] of hdJobs) {
+    if (info.worker === workerIndex) failed.push([job, info]);
+  }
+  for (const [job, info] of failed) {
+    hdJobs.delete(job);
+    hdActive = Math.max(0, hdActive - 1);
+    if (info.t) {
+      info.batch.forEach((b) => info.t.pending.delete(b.id));
+      hdRetry(info.t, info.batch);
+    }
+  }
+  if (err) console.warn("Worker HD en erreur :", err.message || err);
+  hdPump();
+}
+
 function hdWorker() {
   if (!hdWorkers.length) {
     for (let k = 0; k < 2; k++) {
-      const w = new Worker("hd-worker.js");
-      w.onmessage = (e) => hdReceive(e.data);
-      hdWorkers.push(w);
+      try {
+        const w = new Worker("hd-worker.js");
+        w.onmessage = (e) => hdReceive(e.data);
+        w.onerror = (e) => { e.preventDefault(); hdFailWorker(k, e); };
+        w.onmessageerror = (e) => hdFailWorker(k, e);
+        hdWorkers.push(w);
+      } catch (err) {
+        console.warn("Création du worker HD impossible :", err);
+      }
     }
   }
-  return hdWorkers[hdJobId % hdWorkers.length];
+  if (!hdWorkers.length) return null;
+  const index = hdJobId % hdWorkers.length;
+  return { worker: hdWorkers[index], index };
 }
 
 function hdSize(t, r) {
@@ -240,21 +307,31 @@ function hdPump() {
       if (!t.cache.has(job.id) && job.gen === hdClock && !t.pending.has(job.id)) batch.push(job);
     }
     if (!batch.length) continue;
+    const slot = hdWorker();
+    if (!slot) break;
     const job = ++hdJobId;
     batch.forEach((b) => t.pending.add(b.id));
-    hdJobs.set(job, { t, batch });
+    hdJobs.set(job, { t, batch, worker: slot.index });
     hdActive++;
-    hdWorker().postMessage({
-      job, url: `/api/thumbs/${t.src}?ids=${batch.map((b) => b.id).join(",")}`,
-      dims: batch.map((b) => hdSize(t, state.rowOf.get(b.id))),
-    });
+    try {
+      slot.worker.postMessage({
+        job, url: `/api/thumbs/${t.src}?ids=${batch.map((b) => b.id).join(",")}`,
+        dims: batch.map((b) => hdSize(t, state.rowOf.get(b.id))),
+      });
+    } catch (err) {
+      hdJobs.delete(job);
+      hdActive = Math.max(0, hdActive - 1);
+      batch.forEach((b) => t.pending.delete(b.id));
+      console.warn("Envoi au worker HD impossible :", err);
+      break;
+    }
   }
 }
 
 function hdReceive({ job, images }) {
   const { t, batch } = hdJobs.get(job) || {};
   hdJobs.delete(job);
-  hdActive--;
+  hdActive = Math.max(0, hdActive - 1);
   if (!t) return;
   batch.forEach((b) => t.pending.delete(b.id));
   if (!images) hdRetry(t, batch);
