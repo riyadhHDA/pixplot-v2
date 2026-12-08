@@ -116,12 +116,13 @@ Commande : `pixplot analyze [--clusters N] [--hdbscan]`. Graine fixe : reproduct
   `/api/clusters`, `/api/artwork/{id}` (métadonnées + sources, voisines, provenance du calcul),
   `/api/search?q=`, `/api/thumb/{taille}/{id}`, `/api/image/{id}` (images servies par
   identifiant uniquement, jamais par chemin). Documentation automatique : `/api/docs`.
-- **Serveur MCP** (`pixplot mcp`, stdio, SDK officiel `mcp` 2.x) : 16 outils —
+- **Serveur MCP** (`pixplot mcp`, stdio, SDK officiel `mcp` 2.x) : 20 outils —
   `corpus_overview`, `search_by_text`, `similar_artworks` (paramètre `space`),
   `search_detail`, `search_zones`, `get_artwork`, `view_artwork`, `view_detail`, `compare_artworks`, `why_similar`,
-  `get_group`, `find_atypical`, `check_labels`, `notebook_add`, `notebook_list`,
-  `export_research_pack`. Les outils `view_*` et `compare_artworks` **renvoient des images**
-  au LLM. Consignes de méthode et de prudence intégrées. Branchement : `docs/MCP.fr.md`.
+  `get_group`, `find_atypical`, `check_labels`, `find_duplicates`, `explore_notions`, `notebook_add`,
+  `notebook_list`, `probe_concepts`, `measure_artwork`, `export_research_pack`. Les outils `view_*` et
+  `compare_artworks` **renvoient des images** au LLM. Consignes de méthode et de prudence intégrées.
+  Branchement : `docs/MCP.fr.md`.
 
 ### ⑥ Interface — `web/`
 **deck.gl 9.4** (rendu WebGL), en JavaScript simple **sans étape de compilation** : le
@@ -152,6 +153,7 @@ Sélection : liste d'œuvres, groupe, voisines d'une œuvre, recherche texte ou 
 ├── manifest.json      titre, question, modèles, runs et paramètres, provenance de la sélection
 ├── summary.md         le dossier rédigé : méthode, composition, œuvres, relations les plus
 │                      fortes, atypiques, mises en garde, consigne proposée pour un LLM
+├── datasheet.md       fiche de données du corpus entier
 ├── artworks.csv       métadonnées, groupe, famille, atypicité, score de la recherche
 ├── relations.csv      toutes les paires : similarité visuelle (DINOv3) et sémantique (SigLIP)
 ├── evidence/          vignette 512 px par œuvre + détails recadrés (lisibles par un LLM)
@@ -175,11 +177,11 @@ Pixplot V2/
 │   ├── catalog/           ① SQLite, ingestion, vignettes, métadonnées, lieux, titres WikiArt (MMArt, ArtEmis)
 │   ├── importers/         ① IIIF
 │   ├── encoders/          ② interface Encoder, letterbox, DINOv3, SigLIP 2, couleur, touche, posture,
-│   │                         et les modèles évalués non retenus (TIPSv2, PE-Spatial, SSCD, Depth Anything, PE-Core, CSD)
+│   │                         et les modèles évalués non retenus (TIPSv2, PE-Spatial, SSCD, Depth Anything, PE-Core, CSD, Depth Pro 2)
 │   ├── features/          ② extraction par lots, reprise, zones
 │   ├── index/             ③ FAISS, zones, zones décrites par des mots
 │   ├── analysis/          ④ carte (e-means, UMAP), groupes Leiden, noms (lexique, Iconclass), désaccords,
-│   │                         doublons, ordre de la matière, notions, bancs d'essai, couche critique, fiche de données
+│   │                         doublons, ordre de la matière, datation, notions, bancs d'essai, couche critique, fiche de données
 │   ├── export/            ⑦ Research Pack
 │   ├── notebook.py        carnet de recherche (SQLite)
 │   ├── api/               ⑤ FastAPI, regards

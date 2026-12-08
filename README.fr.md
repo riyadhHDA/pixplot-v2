@@ -40,7 +40,7 @@ chaque résultat est une piste à vérifier, pas une conclusion.
 | **Quelles œuvres traitent ce thème ?** | Recherche en **phrase libre** (français ou anglais) et **axes conceptuels** : tout le corpus placé entre deux mots ou deux séries de phrases. | « Annonciation dans un jardin » ; le corpus rangé entre « sacré » et « profane », ou sur l'axe linéaire / pictural de Wölfflin (bascule vers 1550, § 43). |
 | **Quand cette œuvre a-t-elle été faite ?** | **Date estimée** pour les œuvres sans date, d'après les œuvres datées qui leur ressemblent (celles de l'artiste quand il en a assez), avec une fourchette à 80 % calibrée (`pixplot dater`). Une piste, pas une datation. | Un portrait sans date de Dürer : vers 1520 (1516–1523). Erreur médiane de 3 ans quand l'artiste est connu, 12 ans sinon (§ 45). |
 | **Que voit le modèle que le catalogue ne nomme pas ?** | **Notions apprises** : les regards « sujet » et « forme » décomposés en environ 2 000 notions chacun, nommées avec Iconclass quand le nom est sûr. | La notion « échelle » rassemble des Descentes de croix, de Fra Angelico au Tintoret (§§ 37, 42). |
-| **Mon catalogue est-il fiable ?** | Liste **À vérifier** des étiquettes contredites par toutes les voisines, et repérage des **doublons**. | 4 884 étiquettes à vérifier ; 839 œuvres entrées deux fois, dont 702 sous deux styles différents (un même Corot « romantique » et « réaliste »). |
+| **Mon catalogue est-il fiable ?** | Liste **À vérifier** des étiquettes contredites par toutes les voisines, et repérage des **doublons**. | 5 584 étiquettes à vérifier ; 839 œuvres entrées deux fois, dont 702 sous deux styles différents (un même Corot « romantique » et « réaliste »). |
 | **Qu'est-ce qui rapproche ces deux œuvres ?** | Le même couple vu par la forme, le sujet, la couleur et la touche ; les **désaccords** entre regards (même composition, sujet différent…). | Une mise en page reprise pour un autre thème ; un même sujet traité par deux mains. |
 | **De quoi mon corpus est-il fait ?** | Carte de groupes nommés (vocabulaire d'histoire de l'art et **Iconclass**), **filtres combinés**, vues chronologique et géographique, bilan de ce qui manque. | « Baroque » + « portrait » = 980 œuvres, allumées sur la carte en 14 ms. |
 | **Comment garder la trace de ma recherche ?** | **Carnet de recherche**, export en **Research Pack** (.zip : images, métadonnées sourcées, scores, méthode, fiche de données du corpus) et assistant branché par **MCP** qui cherche et compare avec vous. | Un dossier prêt pour un séminaire, un mémoire ou une relecture par un collègue. |
@@ -140,7 +140,7 @@ pixplot maps                            # une carte UMAP par regard (sujet, coul
 pixplot communities                     # groupes Leiden emboîtés (familles ⊃ groupes) pour chaque regard
 pixplot disagreements                   # paires qu'un regard rapproche et qu'un autre sépare
 pixplot zonebench                       # chercher une zone avec des mots : banc d'essai RichArt
-pixplot zones                           # index des zones (20 par œuvre, SigLIP 2) : « une auréole », « un crâne »
+pixplot zones                           # index des zones (20 par œuvre, SigLIP 2) : « a skull », « a golden halo »
 pixplot corpus                          # bilan critique : ce qui manque au corpus, ce que voit chaque regard
 pixplot places --derive                 # lieux typés et datés déduits des métadonnées (musée, naissance…)
 pixplot import-places lieux.csv         # lieux typés et datés d'un fichier (création, exposition, conservation…)
@@ -176,7 +176,7 @@ Le code est commenté en français ; la documentation existe en français et en 
 - **Tout reste en local :** aucune image ne part vers un serveur distant, pas de télémétrie.
 - **Images entières :** jamais de recadrage carré avant calcul (un letterbox préserve le format et la composition).
 - **Calculs traçables :** chaque run garde son modèle, sa version et ses paramètres.
-- **Mesurer avant d'ajouter :** les modèles qui ne battent pas l'existant sur les bancs d'essai (TIPSv2, PE-Spatial) sont documentés et retirés.
+- **Mesurer avant d'ajouter :** les modèles qui ne battent pas l'existant sur les bancs d'essai (TIPSv2, PE-Spatial, SSCD, Depth Anything V2, PE-Core, CSD, Depth Pro 2) sont documentés et écartés.
 
 ## Auteur
 

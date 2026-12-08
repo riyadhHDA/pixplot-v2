@@ -40,7 +40,7 @@ check, not a conclusion.
 | **Which works deal with this theme?** | **Free-text** search (French or English) and **conceptual axes**: the whole corpus placed between two words or two sets of sentences. | "Annunciation in a garden"; the corpus laid out between "sacred" and "profane", or on Wölfflin's linear / painterly axis (a switch around 1550, § 43). |
 | **When was this work made?** | An **estimated date** for undated works, from the dated works that resemble them (the artist's own, when there are enough), with a calibrated 80 % range (`pixplot dater`). A lead, not a dating. | An undated Dürer portrait: around 1520 (1516–1523). Median error of 3 years when the artist is known, 12 otherwise (§ 45). |
 | **What does the model see that the catalogue does not name?** | **Learned notions**: the "subject" and "form" regards broken into about 2,000 notions each, named with Iconclass when the name is reliable. | The "ladder" notion gathers Depositions, from Fra Angelico to Tintoretto (§§ 37, 42). |
-| **Is my catalogue reliable?** | A **To check** list of labels contradicted by all neighbours, and **duplicate** detection. | 4,884 labels to check; 839 works entered twice, 702 of them under two different styles (the same Corot as "Romantic" and "Realist"). |
+| **Is my catalogue reliable?** | A **To check** list of labels contradicted by all neighbours, and **duplicate** detection. | 5,584 labels to check; 839 works entered twice, 702 of them under two different styles (the same Corot as "Romantic" and "Realist"). |
 | **What brings these two works together?** | The same pair seen through form, subject, colour and touch; **disagreements** between regards (same composition, different subject…). | A layout reused for another theme; one subject painted by two hands. |
 | **What is my corpus made of?** | A map of named groups (art-history vocabulary and **Iconclass**), **combined filters**, timeline and geographic views, a report on what is missing. | "Baroque" + "portrait" = 980 works, lit up on the map in 14 ms. |
 | **How do I keep track of my research?** | A **research notebook**, **Research Pack** export (.zip: images, sourced metadata, scores, method, corpus datasheet) and an assistant plugged in through **MCP** that searches and compares with you. | A file ready for a seminar, a thesis or a colleague's review. |
@@ -139,7 +139,7 @@ pixplot maps                            # one UMAP map per space (subject, colou
 pixplot communities                     # nested Leiden communities (families ⊃ groups) per space
 pixplot disagreements                   # pairs close in one space and far in another
 pixplot zonebench                       # searching a region with words: RichArt benchmark
-pixplot zones                           # region index (20 per work, SigLIP 2): "a halo", "a skull"
+pixplot zones                           # region index (20 per work, SigLIP 2): "a skull", "a golden halo"
 pixplot corpus                          # corpus report: missing metadata, model bias cards
 pixplot places --derive                 # typed and dated places derived from metadata
 pixplot import-places places.csv        # typed and dated places from CSV
@@ -175,7 +175,7 @@ Code comments and the Atlas UI are in French; documentation is maintained in bot
 - **Local first:** no image leaves the computer and there is no telemetry.
 - **Whole images:** no centre-cropping before encoding (letterboxing preserves aspect ratio and composition).
 - **Traceable runs:** every output stores its model, version and parameters.
-- **Benchmark before keeping:** models that fail to beat the baseline (TIPSv2, PE-Spatial) are documented and dropped.
+- **Benchmark before keeping:** models that fail to beat the baseline (TIPSv2, PE-Spatial, SSCD, Depth Anything V2, PE-Core, CSD, Depth Pro 2) are documented and set aside.
 
 ## Author
 

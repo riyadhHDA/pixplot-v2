@@ -115,12 +115,13 @@ Command: `pixplot analyze [--clusters N] [--hdbscan]`. Fixed seed: reproducible.
   computation), search (metadata, text, detail), comparator, notebook, labels to check,
   thumbnails and images (served by identifier only, never by path). Automatic
   documentation: `/api/docs`.
-- **MCP server** (`pixplot mcp`, stdio, official `mcp` 2.x SDK): 16 tools —
+- **MCP server** (`pixplot mcp`, stdio, official `mcp` 2.x SDK): 20 tools —
   `corpus_overview`, `search_by_text`, `similar_artworks` (with a `space` parameter),
   `search_detail`, `search_zones`, `get_artwork`, `view_artwork`, `view_detail`, `compare_artworks`, `why_similar`,
-  `get_group`, `find_atypical`, `check_labels`, `notebook_add`, `notebook_list`,
-  `export_research_pack`. The `view_*` and `compare_artworks` tools **return images** to
-  the LLM. Method and caution guidelines are built in. Setup: `docs/MCP.md`.
+  `get_group`, `find_atypical`, `check_labels`, `find_duplicates`, `explore_notions`, `notebook_add`,
+  `notebook_list`, `probe_concepts`, `measure_artwork`, `export_research_pack`. The `view_*` and
+  `compare_artworks` tools **return images** to the LLM. Method and caution guidelines are built in.
+  Setup: `docs/MCP.md`.
 
 ### ⑥ Interface — `web/`
 **deck.gl 9.4** (WebGL rendering), plain JavaScript **with no build step**: the deck.gl file
@@ -147,6 +148,7 @@ Selection: list of works, group, a work's neighbours, text search or detail.
 ├── manifest.json      title, question, models, runs and parameters, provenance of the selection
 ├── summary.md         the written dossier: method, composition, works, strongest relations,
 │                      atypical works, caveats, suggested prompt for an LLM
+├── datasheet.md       datasheet of the whole corpus
 ├── artworks.csv       metadata, group, family, atypicality, search score
 ├── relations.csv      every pair: visual (DINOv3) and semantic (SigLIP) similarity
 ├── evidence/          512 px thumbnail per work + cropped details (readable by an LLM)
@@ -170,11 +172,11 @@ pixplot-v2/
 │   ├── catalog/           ① SQLite, ingestion, thumbnails, metadata, places, WikiArt titles (MMArt, ArtEmis)
 │   ├── importers/         ① IIIF
 │   ├── encoders/          ② Encoder interface, letterbox, DINOv3, SigLIP 2, colour, touch, posture,
-│   │                         and the evaluated, non-adopted models (TIPSv2, PE-Spatial, SSCD, Depth Anything, PE-Core, CSD)
+│   │                         and the evaluated, non-adopted models (TIPSv2, PE-Spatial, SSCD, Depth Anything, PE-Core, CSD, Depth Pro 2)
 │   ├── features/          ② batch extraction, resume, regions
 │   ├── index/             ③ FAISS, regions, regions described by words
 │   ├── analysis/          ④ map (e-means, UMAP), Leiden groups, naming (lexicon, Iconclass), disagreements,
-│   │                         duplicates, order of the surface, notions, benchmarks, critical layer, datasheet
+│   │                         duplicates, order of the surface, dating, notions, benchmarks, critical layer, datasheet
 │   ├── export/            ⑦ Research Pack
 │   ├── notebook.py        research notebook (SQLite)
 │   ├── api/               ⑤ FastAPI, ways of seeing
