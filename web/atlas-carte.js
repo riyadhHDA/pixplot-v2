@@ -22,6 +22,8 @@ function onResize() {
   scheduleIcons();
 }
 
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 function setupDeck() {
   const el = $("map");
   const fit = computeFit();
@@ -31,7 +33,7 @@ function setupDeck() {
     parent: el,
     views: new OrthographicView({ id: "atlas", flipY: false }),
     viewState: state.viewState,
-    controller: { dragRotate: false, doubleClickZoom: true, scrollZoom: { speed: 0.02, smooth: true } },
+    controller: { dragRotate: false, doubleClickZoom: true, scrollZoom: { speed: 0.02, smooth: !reducedMotion() } },
     onViewStateChange: ({ viewState, interactionState }) => {
       if (interactionState && (interactionState.isDragging || interactionState.isZooming || interactionState.isPanning)) state.userMoved = true;
       const wasTiles = useTiles();
@@ -614,11 +616,12 @@ function flyTo(x, y, zoom) {
   // deck.gl ajoute zoomX / zoomY / minZoomX… à l'état de vue : s'ils restent, ils priment
   // sur « zoom » et la vue ne bouge plus. On repart d'un état propre.
   const { minZoom = -4, maxZoom = 9 } = state.viewState;
+  const reduced = reducedMotion();
   state.viewState = {
     target: [x, y, 0], zoom, minZoom: Math.min(minZoom, zoom - 1), maxZoom,
-    transitionDuration: 700, transitionInterpolator: new LinearInterpolator(["target", "zoom"]),
+    ...(reduced ? { transitionDuration: 0 } : { transitionDuration: 700, transitionInterpolator: new LinearInterpolator(["target", "zoom"]) }),
   };
   deckgl.setProps({ viewState: state.viewState });
   scheduleIcons();
-  setTimeout(scheduleIcons, 750);
+  if (!reduced) setTimeout(scheduleIcons, 750);
 }

@@ -116,7 +116,7 @@ function renderLegend() {
   const key = mode.slice(5);
   const { cat, ranked, colorOf } = categoryInfo(key);
   const rows = ranked.slice(0, 12).map(([code, c]) =>
-    `<div class="row" data-code="${code}"><span class="swatch" style="background:rgb(${colorOf.get(code).join(",")})"></span>${esc(pretty(cat.values[code]))} <span style="color:var(--muted)">${c}</span></div>`);
+    `<button type="button" class="row" data-code="${code}"><span class="swatch" style="background:rgb(${colorOf.get(code).join(",")})"></span>${esc(pretty(cat.values[code]))} <span style="color:var(--muted)">${c}</span></button>`);
   if (ranked.length > 12) rows.push(`<div class="row" style="cursor:default"><span class="swatch" style="background:rgb(${GREY.join(",")})"></span>autres (${ranked.length - 12})</div>`);
   el.innerHTML = `<div style="margin-bottom:4px">${esc(LABELS[key] || pretty(key))} — cliquez pour isoler</div>` + rows.join("");
   el.querySelectorAll(".row[data-code]").forEach((row) => row.addEventListener("click", () => {

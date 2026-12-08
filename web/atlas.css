@@ -123,7 +123,7 @@ select { background: var(--panel-2); color: var(--text); border: 1px solid var(-
   padding: 8px 10px; font-size: 12px;
 }
 .legend:empty { display: none; }
-.legend .row { display: flex; align-items: center; gap: 8px; padding: 1px 0; cursor: pointer; }
+.legend .row { display: flex; align-items: center; gap: 8px; padding: 1px 0; cursor: pointer; background: transparent; border: 0; width: 100%; text-align: left; }
 .legend .row:hover { color: var(--accent-2); }
 .legend .swatch { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .legend .ramp { height: 8px; border-radius: 4px; margin: 4px 0; }
@@ -229,9 +229,10 @@ svg.pose-svg { position: absolute; width: auto; height: auto; stroke: none; fill
 .entry-head { display: flex; gap: 8px; align-items: center; }
 .entry-title { flex: 1; min-width: 0; background: transparent; border: 0; border-bottom: 1px solid transparent; color: var(--text);
   font: 600 14px var(--serif); padding: 2px 0; }
-.entry-title:focus { outline: none; border-bottom-color: var(--accent); }
+.entry-title:focus { border-bottom-color: var(--accent); }
 .entry-thumbs { display: flex; gap: 4px; margin: 8px 0; flex-wrap: wrap; align-items: center; }
-.entry-thumbs img { width: 40px; height: 40px; object-fit: cover; border-radius: 3px; cursor: pointer; background: #000; }
+.thumb-btn { padding: 0; border: 0; background: transparent; line-height: 0; border-radius: 3px; flex: none; }
+.entry-thumbs img { width: 40px; height: 40px; object-fit: cover; border-radius: 3px; cursor: pointer; background: #000; display: block; }
 .entry-thumbs .more { color: var(--muted); font-size: 12px; }
 .entry-note { width: 100%; min-height: 54px; resize: vertical; background: var(--panel); color: var(--text); border: 1px solid var(--line);
   border-radius: 6px; padding: 6px 8px; font: 13px/1.4 var(--font); }
@@ -300,7 +301,7 @@ svg.pose-svg { position: absolute; width: auto; height: auto; stroke: none; fill
 .rv-goal { width: 140px; height: 6px; border-radius: 3px; background: var(--line); position: relative; overflow: hidden; }
 .rv-goal::after { content: ""; position: absolute; inset: 0; width: calc(var(--v, 0) * 100%); background: var(--accent); }
 .rv-types-count { display: flex; gap: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.rv-types-count .zero { opacity: 0.5; }
+.rv-types-count .zero { opacity: 0.8; }
 .rv-card { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 18px; }
 .rv-why { text-align: center; font-size: 14px; color: var(--muted); }
 .rv-why b { color: var(--text); }
@@ -456,3 +457,12 @@ kbd { display: inline-block; min-width: 22px; text-align: center; padding: 0 5px
 .notion-coh.un-regard { color: var(--accent-2); border: 1px solid var(--accent-2); }
 .notion-hide { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin: 0 0 6px; cursor: pointer; }
 .notion-hide small { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

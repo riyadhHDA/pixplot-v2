@@ -139,7 +139,7 @@
     </aside>
   </main>
 
-  <div class="review" id="review" hidden role="dialog" aria-label="Relecture des paires">
+  <div class="review" id="review" hidden role="dialog" aria-modal="true" aria-label="Relecture des paires" tabindex="-1">
     <div class="rv-head">
       <b>Relecture des paires</b>
       <span class="rv-progress" id="rv-progress"></span>
@@ -152,9 +152,9 @@
     <div class="rv-card" id="rv-card"></div>
   </div>
 
-  <div class="compare" id="compare" hidden role="dialog" aria-label="Comparaison">
+  <div class="compare" id="compare" hidden role="dialog" aria-modal="true" aria-labelledby="compare-title" tabindex="-1">
     <div class="compare-head">
-      <h2>Comparaison</h2>
+      <h2 id="compare-title">Comparaison</h2>
       <div class="compare-actions">
         <button class="ghost" id="compare-note">Ajouter au carnet</button>
         <button class="ghost" id="compare-export">Exporter</button>
@@ -167,7 +167,7 @@
     <div id="compare-body"></div>
   </div>
 
-  <div class="help" id="help" hidden role="dialog" aria-labelledby="help-title">
+  <div class="help" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1">
     <div class="help-card">
       <button class="icon-btn help-close" id="help-close" aria-label="Fermer l'aide">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>

@@ -35,7 +35,7 @@ function renderGroups() {
     const dom = Object.entries(g.dominant).filter(([, vs]) => vs && vs.length).slice(0, 3).map(([k, vs]) =>
       `${esc(LABELS[k] || k)} : ${esc(SLUG_KEYS.has(k) && /^[\w-]+$/.test(vs[0].value) ? pretty(vs[0].value) : vs[0].value)} (${Math.round(vs[0].share * 100)} %)`).join("<br>");
     const col = PALETTE[g.cluster % PALETTE.length].join(",");
-    return `<li class="group" data-cluster="${g.cluster}">
+    return `<li class="group" data-cluster="${g.cluster}" tabindex="0" role="button" aria-pressed="false">
       <img src="/api/thumb/256/${g.representative}" alt="" loading="lazy">
       <div><div class="title"><span class="swatch" style="background:rgb(${col})"></span>Groupe ${g.number}
         <span class="size">${g.size} œuvres</span></div>
@@ -46,17 +46,26 @@ function renderGroups() {
         <div class="dom">${dom}</div></div></li>`;
   }).join("");
   $("groups").querySelectorAll(".group a.iconclass").forEach((a) => a.addEventListener("click", (e) => e.stopPropagation()));
-  $("groups").querySelectorAll(".group").forEach((li) => li.addEventListener("click", () => {
-    const c = Number(li.dataset.cluster);
-    const g = state.clusters.find((x) => x.cluster === c);
-    if (li.classList.contains("active")) { clearHighlight(); return; }
-    const set = new Set();
-    state.map.cluster.forEach((v, i) => { if (v === c) set.add(i); });
-    setHighlight(set, `Groupe ${g.number}${g.name ? ` (${g.name})` : ""}`);
-    document.querySelectorAll(".group").forEach((x) => x.classList.toggle("active", x === li));
-    if (state.layout === "map") flyTo(g.center[0] * WORLD, g.center[1] * WORLD, state.fitZoom + 1.6);
-    else { const [x, y] = centerOf(set); flyTo(x, y, state.viewState.zoom); }
-  }));
+  $("groups").querySelectorAll(".group").forEach((li) => {
+    li.addEventListener("click", () => {
+      const c = Number(li.dataset.cluster);
+      const g = state.clusters.find((x) => x.cluster === c);
+      if (li.classList.contains("active")) { clearHighlight(); return; }
+      const set = new Set();
+      state.map.cluster.forEach((v, i) => { if (v === c) set.add(i); });
+      setHighlight(set, `Groupe ${g.number}${g.name ? ` (${g.name})` : ""}`);
+      document.querySelectorAll(".group").forEach((x) => {
+        x.classList.toggle("active", x === li);
+        x.setAttribute("aria-pressed", String(x === li));
+      });
+      if (state.layout === "map") flyTo(g.center[0] * WORLD, g.center[1] * WORLD, state.fitZoom + 1.6);
+      else { const [x, y] = centerOf(set); flyTo(x, y, state.viewState.zoom); }
+    });
+    li.addEventListener("keydown", (e) => {
+      if (e.target.closest("a")) return;
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); li.click(); }
+    });
+  });
 }
 
 // ------------------------------------------------------------------ surbrillance
@@ -71,7 +80,7 @@ function clearHighlight() {
   clearTimeout(state.searchTimer); state.searchSeq++;   // annule une recherche instantanée en cours
   if (typeof filtersActive === "function" && filtersActive()) resetFilters();   // « Vue d'ensemble » efface aussi les filtres
   if (typeof clearNotionSelection === "function") clearNotionSelection();
-  document.querySelectorAll(".group.active").forEach((x) => x.classList.remove("active"));
+  document.querySelectorAll(".group.active").forEach((x) => { x.classList.remove("active"); x.setAttribute("aria-pressed", "false"); });
   $("search").value = "";
   $("search-clear").hidden = true;
   setHighlight(null, "");
@@ -233,14 +242,14 @@ function toggleCompare(id) {
 function closeCompare() {
   state.compareSeq++;
   clearWhy();
-  $("compare").hidden = true;
+  closeDialog($("compare"), $("open-compare").hidden ? $("toggle-groups") : $("open-compare"));
 }
 
 async function openCompare() {
   if (state.compare.length < 2) { toast("Ajoutez au moins deux œuvres (bouton « Comparer » d'une fiche)"); return; }
   const seq = ++state.compareSeq;
   clearWhy();
-  $("compare").hidden = false;
+  openDialog($("compare"), $("compare-close"));
   $("compare-body").innerHTML = `<div class="loading">Chargement…</div>`;
   let res;
   try { res = await getJSON(`/api/compare?ids=${state.compare.join(",")}`); } catch (err) {
@@ -459,7 +468,7 @@ async function renderNotebook() {
   const items = res.entries.map((e) => `<li class="entry" data-id="${e.id}">
       <div class="entry-head"><span class="chip">${esc(KIND_LABEL[e.kind] || e.kind)}</span>
         <input class="entry-title" value="${esc(e.title)}" aria-label="Titre"></div>
-      <div class="entry-thumbs">${e.artwork_ids.slice(0, 8).map((i) => `<img src="/api/thumb/256/${i}" data-id="${i}" alt="" loading="lazy">`).join("")}
+      <div class="entry-thumbs">${e.artwork_ids.slice(0, 8).map((i) => `<button type="button" class="thumb-btn" data-id="${i}" aria-label="Ouvrir l'œuvre n° ${i}"><img src="/api/thumb/256/${i}" alt="" loading="lazy"></button>`).join("")}
         ${e.artwork_ids.length > 8 ? `<span class="more">+${e.artwork_ids.length - 8}</span>` : ""}</div>
       <textarea class="entry-note" placeholder="Vos observations, hypothèses, références…" aria-label="Note">${esc(e.note)}</textarea>
       <div class="entry-foot"><small>${e.created.slice(0, 16).replace("T", " ")} UTC${Object.keys(e.context).length
@@ -482,7 +491,7 @@ async function renderNotebook() {
     const id = Number(li.dataset.id);
     li.querySelector(".entry-title").addEventListener("change", (e) => patch(id, { title: e.target.value }, e.target));
     li.querySelector(".entry-note").addEventListener("change", (e) => patch(id, { note: e.target.value }, e.target));
-    li.querySelectorAll(".entry-thumbs img").forEach((img) => img.addEventListener("click", () => select(Number(img.dataset.id), true)));
+    li.querySelectorAll(".entry-thumbs [data-id]").forEach((btn) => btn.addEventListener("click", () => select(Number(btn.dataset.id), true)));
   });
   const entryOf = (id) => res.entries.find((e) => e.id === Number(id));
   body.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {

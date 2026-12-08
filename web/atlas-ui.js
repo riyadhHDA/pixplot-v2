@@ -73,7 +73,7 @@ function wireUI() {
       try { res = await getJSON(`/api/search?q=${encodeURIComponent(q)}`); } catch (err) { toast(`Recherche impossible : ${err.message}`); return; }
       if (seq !== state.searchSeq) return;          // effacée ou remplacée entre-temps
       const set = new Set(res.ids.map((id) => state.rowOf.get(id)).filter((i) => i !== undefined));
-      document.querySelectorAll(".group.active").forEach((x) => x.classList.remove("active"));
+      document.querySelectorAll(".group.active").forEach((x) => { x.classList.remove("active"); x.setAttribute("aria-pressed", "false"); });
       setHighlight(set, `Recherche « ${q} »`);
       if (set.size === 1) select(res.ids[0], true);
     }, 250);
@@ -153,7 +153,10 @@ function wireUI() {
 
   // aide : à la première visite, puis par « ? »
   const help = $("help");
-  const setHelp = (open) => { help.hidden = !open; if (!open) store.set("seenHelp", true); else $("help-start").focus(); };
+  const setHelp = (open) => {
+    if (open) openDialog(help, $("help-start"));
+    else { store.set("seenHelp", true); closeDialog(help, $("open-help")); }
+  };
   $("open-help").addEventListener("click", () => setHelp(true));
   $("help-close").addEventListener("click", () => setHelp(false));
   $("help-start").addEventListener("click", () => setHelp(false));
@@ -164,11 +167,12 @@ function wireUI() {
 
   // raccourcis clavier (sauf quand on écrit dans un champ)
   addEventListener("keydown", (e) => {
+    if (e.key === "Tab" && activeModal()) { trapModalFocus(e); return; }
     if (!$("review").hidden) return;   // la relecture garde le clavier pour elle
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
     if (e.key === "Escape") {
       if (!help.hidden) setHelp(false);
-      else if (!menu.hidden) setMenu(false);
+      else if (!menu.hidden) { setMenu(false); viewBtn.focus(); }
       else if (!$("compare").hidden) closeCompare();
       else if (narrow() && root.classList.contains("groups-open")) setGroups(false);
       else closeFiche();

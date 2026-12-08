@@ -80,7 +80,7 @@ async function loadReviewQueue(seq) {
 async function openReviewSession() {
   const seq = ++rv.seq;
   rv.busy = true;
-  $("review").hidden = false;
+  openDialog($("review"), $("review"));
   $("rv-card").innerHTML = `<div class="loading">Préparation de la file…</div>`;
   rv.queue = []; rv.i = 0; rv.history = []; rv.skipped = new Set();
   try {
@@ -98,7 +98,7 @@ async function openReviewSession() {
 function closeReviewSession() {
   rv.seq++;
   rv.busy = false;
-  $("review").hidden = true;
+  closeDialog($("review"), $("open-suspects").hidden ? $("toggle-groups") : $("open-suspects"));
   if (state.panel === "pairs" && state.lastList) state.lastList();
 }
 
@@ -218,6 +218,10 @@ function reviewKeys(e) {
   if ($("review").hidden) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;       // Ctrl+R = recharger, pas « rejeter »
   const k = e.key;
+  const active = document.activeElement;
+  // Laisser Entrée / Espace activer normalement un bouton ou lien focalisé au clavier dans la boîte.
+  if (k === "Enter" && active && active.closest("#review button, #review a")) return;
+  if (k === " " && active && active.closest("#review button")) return;
   let handled = true;
   if (k === "Escape") closeReviewSession();
   else if (k === "Enter") $("rv-ok") && $("rv-ok").click();
@@ -276,8 +280,8 @@ async function renderPairs(status) {
     `<button class="chip ${v === (status || "") ? "on" : ""}" data-status="${v}">${l} <small>${v ? counts[v] || 0 : res.pairs.length}</small></button>`).join("");
   const rows = items.map((p, n) => `<li class="pair-item" data-n="${n}">
       <div class="pair-thumbs">
-        <button data-id="${p.a}" title="${esc(prettyLabel(p.label_a))}"><img src="/api/thumb/256/${p.a}" alt="" loading="lazy"></button>
-        <button data-id="${p.b}" title="${esc(prettyLabel(p.label_b))}"><img src="/api/thumb/256/${p.b}" alt="" loading="lazy"></button>
+        <button type="button" data-id="${p.a}" title="${esc(prettyLabel(p.label_a))}" aria-label="Ouvrir l'œuvre n° ${p.a}"><img src="/api/thumb/256/${p.a}" alt="" loading="lazy"></button>
+        <button type="button" data-id="${p.b}" title="${esc(prettyLabel(p.label_b))}" aria-label="Ouvrir l'œuvre n° ${p.b}"><img src="/api/thumb/256/${p.b}" alt="" loading="lazy"></button>
       </div>
       <div class="pair-info"><div><span class="pair-tag ${p.status === "validée" ? "ok" : ""}">${esc(typeLabel[p.type] || p.type)}</span>
         <small class="pair-status">${esc(p.status)}</small></div>
@@ -336,8 +340,8 @@ async function renderDisagreements(near, far, offset = 0) {
   const opt = (sel) => spaces.map((s) => `<option value="${esc(s)}" ${s === sel ? "selected" : ""}>${esc(SPACE_SHORT[s] || s)}</option>`).join("");
   const rows = res.items.map((d) => `<li class="pair-item">
       <div class="pair-thumbs">
-        <button data-id="${d.a}" title="${esc(prettyLabel(d.label_a))}"><img src="/api/thumb/256/${d.a}" alt="" loading="lazy"></button>
-        <button data-id="${d.b}" title="${esc(prettyLabel(d.label_b))}"><img src="/api/thumb/256/${d.b}" alt="" loading="lazy"></button>
+        <button type="button" data-id="${d.a}" title="${esc(prettyLabel(d.label_a))}" aria-label="Ouvrir l'œuvre n° ${d.a}"><img src="/api/thumb/256/${d.a}" alt="" loading="lazy"></button>
+        <button type="button" data-id="${d.b}" title="${esc(prettyLabel(d.label_b))}" aria-label="Ouvrir l'œuvre n° ${d.b}"><img src="/api/thumb/256/${d.b}" alt="" loading="lazy"></button>
       </div>
       <div class="pair-info">
         <div><b>${d.rank === 1 ? "Plus proche voisine" : `${d.rank}ᵉ voisine`}</b> selon ${esc(SPACE_SHORT[near] || near)}</div>
@@ -386,10 +390,10 @@ async function renderSuspects(key, offset) {
   const tabs = res.keys.map((k) => `<button class="space ${k === res.key ? "on" : ""}" data-key="${esc(k)}">${esc(LABELS[k] || pretty(k))}
     <small>${state.info.suspects[k] ?? ""}</small></button>`).join("");
   const rows = res.items.map((d) => `<li class="suspect">
-      <button class="s-main" data-id="${d.id}"><img src="/api/thumb/256/${d.id}" alt="" loading="lazy"></button>
+      <button type="button" class="s-main" data-id="${d.id}" aria-label="Ouvrir l'œuvre n° ${d.id}"><img src="/api/thumb/256/${d.id}" alt="" loading="lazy"></button>
       <div class="s-text"><div>n° ${d.id} : « <b>${esc(pretty(d.value))}</b> »</div>
         <div class="s-sugg">voisines : ${esc(pretty(d.suggested))} (${Math.round(d.majority * 100)} %)</div>
-        <div class="s-neigh">${d.neighbors.slice(0, 4).map((i) => `<img src="/api/thumb/256/${i}" data-id="${i}" alt="" loading="lazy">`).join("")}</div></div></li>`).join("");
+        <div class="s-neigh">${d.neighbors.slice(0, 4).map((i) => `<button type="button" class="thumb-btn" data-id="${i}" aria-label="Ouvrir la voisine n° ${i}"><img src="/api/thumb/256/${i}" alt="" loading="lazy"></button>`).join("")}</div></div></li>`).join("");
   const more = offset + res.items.length < res.total;
   $("fiche-body").innerHTML = `<div class="results-head">${reviewTabs("labels")}
       <div class="sub" style="margin-top:10px">${res.total} œuvres · ${esc(res.rule)} · voisines selon ${esc(space ? space.label : res.space)}</div>
@@ -437,8 +441,8 @@ async function renderDuplicates(level = "same", conflicts = true, offset = 0) {
       ≠ « ${esc(show(k, d.meta_b[k]))} »</div>`).join("");
     return `<li class="pair-item">
       <div class="pair-thumbs">
-        <button data-id="${d.a}" title="${esc(prettyLabel(d.label_a))}"><img src="/api/thumb/256/${d.a}" alt="" loading="lazy"></button>
-        <button data-id="${d.b}" title="${esc(prettyLabel(d.label_b))}"><img src="/api/thumb/256/${d.b}" alt="" loading="lazy"></button>
+        <button type="button" data-id="${d.a}" title="${esc(prettyLabel(d.label_a))}" aria-label="Ouvrir l'œuvre n° ${d.a}"><img src="/api/thumb/256/${d.a}" alt="" loading="lazy"></button>
+        <button type="button" data-id="${d.b}" title="${esc(prettyLabel(d.label_b))}" aria-label="Ouvrir l'œuvre n° ${d.b}"><img src="/api/thumb/256/${d.b}" alt="" loading="lazy"></button>
       </div>
       <div class="pair-info"><div><b>${d.level === "same" ? "Même image" : "Variante"}</b> · cosinus SSCD ${d.cos.toFixed(3)}</div>
         ${diff || `<div class="pair-src">étiquettes compatibles</div>`}

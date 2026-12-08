@@ -219,7 +219,7 @@ async function selectNotion(feature) {
     const row = state.notionsData.items.find((x) => x.feature === feature);
     if (row) row.count = d.total;
   }
-  document.querySelectorAll(".group.active").forEach((x) => x.classList.remove("active"));
+  document.querySelectorAll(".group.active").forEach((x) => { x.classList.remove("active"); x.setAttribute("aria-pressed", "false"); });
   const set = new Set(d.highlight_ids.map((id) => state.rowOf.get(id)).filter((r) => r !== undefined));
   setHighlight(set, notionTitle(d));
   drawNotionActive(d);

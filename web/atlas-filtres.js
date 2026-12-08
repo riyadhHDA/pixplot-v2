@@ -168,7 +168,7 @@ function applyFilters() {
   const { rows, counts } = filterCompute(facets);
   saveFilters();
   const active = filtersActive();
-  document.querySelectorAll(".group.active").forEach((x) => x.classList.remove("active"));
+  document.querySelectorAll(".group.active").forEach((x) => { x.classList.remove("active"); x.setAttribute("aria-pressed", "false"); });
   setHighlight(active ? new Set(rows) : null, active ? filterLabel(facets) : "");
   if (state.panel !== "filters" || !$("flt-facets")) return;
   $("flt-count").innerHTML = active

@@ -106,6 +106,75 @@ async function sendJSON(url, body, method = "POST") {
 const panelTurn = () => ++state.panelSeq;
 const panelStale = (seq) => seq !== state.panelSeq;
 
+// Boîtes de dialogue modales (WCAG 2.2) : arrière-plan inerte, piège de focus au clavier,
+// et retour du focus sur l'élément qui a ouvert la boîte à sa fermeture.
+const MODAL_IDS = ["review", "help", "compare"];
+const FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+function activeModal() {
+  for (const id of MODAL_IDS) {
+    const el = $(id);
+    if (el && !el.hidden) return el;
+  }
+  return null;
+}
+
+function focusableIn(root) {
+  return [...root.querySelectorAll(FOCUSABLE_SEL)].filter(
+    (el) => !el.hidden && el.offsetParent !== null && !el.closest("[hidden]"),
+  );
+}
+
+function syncModalInert() {
+  const top = activeModal();
+  const topBar = document.querySelector(".top");
+  const root = $("layout-root");
+  if (topBar) topBar.inert = Boolean(top);
+  if (root) root.inert = Boolean(top);
+  for (const id of MODAL_IDS) {
+    const el = $(id);
+    if (el) el.inert = Boolean(top && el !== top);
+  }
+}
+
+function openDialog(el, initialFocus) {
+  if (!el) return;
+  if (el.hidden) el._returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  el.hidden = false;
+  syncModalInert();
+  const target = initialFocus || focusableIn(el)[0] || el;
+  if (target && typeof target.focus === "function") target.focus();
+}
+
+function closeDialog(el, fallbackFocus) {
+  if (!el || el.hidden) return;
+  const prev = el._returnFocus;
+  el._returnFocus = null;
+  el.hidden = true;
+  syncModalInert();
+  const under = activeModal();
+  if (under) {
+    (focusableIn(under)[0] || under).focus();
+    return;
+  }
+  if (prev && prev.isConnected && prev.offsetParent !== null && !prev.disabled) prev.focus();
+  else if (fallbackFocus && fallbackFocus.isConnected && fallbackFocus.offsetParent !== null) fallbackFocus.focus();
+}
+
+function trapModalFocus(e) {
+  if (e.key !== "Tab") return;
+  const top = activeModal();
+  if (!top) return;
+  const items = focusableIn(top);
+  if (!items.length) { e.preventDefault(); top.focus(); return; }
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey) {
+    if (document.activeElement === first || !top.contains(document.activeElement)) { e.preventDefault(); last.focus(); }
+  } else if (document.activeElement === last || !top.contains(document.activeElement)) {
+    e.preventDefault(); first.focus();
+  }
+}
+
 async function init() {
   try {
     [state.info, state.map, state.clusters] = await Promise.all([
