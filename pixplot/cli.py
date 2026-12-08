@@ -23,6 +23,20 @@ STAGES = ("features", "index", "analysis", "tiles", "export")
 TODO: dict[str, str] = {}
 
 
+def _make_logger(log_path: Path):
+    """Fonction ``say(msg)`` qui affiche et journalise avec l'heure dans ``log_path``."""
+    import time
+
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def say(msg: str) -> None:
+        print(msg, flush=True)
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%H:%M:%S')} {msg}\n")
+
+    return say
+
+
 def _progress(label: str):
     try:
         from tqdm import tqdm
@@ -677,7 +691,7 @@ def _notions_coherence(s, run) -> None:
     if space not in spaces:
         raise SystemExit(f"regard « {space} » absent de l'analyse")
     vectors = {sp: np.asarray(data.spaces.vectors(sp, [int(i) for i in ids]), dtype=np.float32) for sp in spaces}
-    index = SAE.encode_index(run, s.runs_dir, allowed_ids=set(int(i) for i in ids))
+    index = SAE.encode_index(run, s.runs_dir, allowed_ids={int(i) for i in ids})
     if index is None:
         raise SystemExit("sae.npz ou vecteurs parents absents")
     res = SAE.coherence(index, ids, vectors, own=space)
@@ -756,15 +770,8 @@ def cmd_zones(args) -> int:
     from .encoders.registry import get_encoder
     from .index.textzones import build_zone_index, extract_zones, find_zone_run
 
-    import time
-
     s = get_settings(args.data)
-    log = Path(s.data_dir) / "zones.log"
-
-    def say(m):
-        print(m, flush=True)
-        with open(log, "a", encoding="utf-8") as f:
-            f.write(f"{time.strftime('%H:%M:%S')} {m}\n")
+    say = _make_logger(Path(s.data_dir) / "zones.log")
 
     if not args.index_only:
         runs = [r for r in list_runs("features", runs_dir=s.runs_dir)
@@ -1202,19 +1209,11 @@ def _pairs_ci(args, path) -> int:
 # --------------------------------------------------------------------------- whytest
 def cmd_whytest(args) -> int:
     """Banc d'occultation du bouton « Pourquoi ? » (correspondances mutuelles DINOv3)."""
-    import time
-
     from .analysis.pairbench import load_pairs, pairs_path
     from .analysis.whytest import find_dinov3_run, run_whytest
 
     s = get_settings(args.data)
-    log_path = Path(s.data_dir) / "whytest.log"
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-
-    def say(msg: str) -> None:
-        print(msg, flush=True)
-        with open(log_path, "a", encoding="utf-8") as f:
-            f.write(f"{time.strftime('%H:%M:%S')} {msg}\n")
+    say = _make_logger(Path(s.data_dir) / "whytest.log")
 
     src = Path(args.pairs) if args.pairs else pairs_path(s)
     pairs = [p for p in load_pairs(src) if p.status == "validée" and (args.pairs or p.origin == "annotée")]

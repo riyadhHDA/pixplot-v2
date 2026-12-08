@@ -103,7 +103,7 @@ def tokenize_pe_core(tokenizer, texts: list[str], context_length: int) -> np.nda
     out = np.zeros((len(texts), context_length), dtype=np.int64)
     for row, text in enumerate(texts):
         ids = tokenizer.encode(text, add_special_tokens=False)
-        seq = [bos] + ids[: context_length - 2] + [eos]
+        seq = [bos, *ids[: context_length - 2], eos]
         out[row, : len(seq)] = seq
     return out
 

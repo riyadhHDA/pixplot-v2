@@ -81,7 +81,7 @@ def find_city(name: str | None) -> str | None:
     """« Munich, Germany » → « Munich » ; « Londres » → « London » ; inconnu → None."""
     if not name:
         return None
-    for part in [name] + [p for p in re.split(r"[,;(]", name)]:
+    for part in [name, *re.split(r"[,;(]", name)]:
         key = _norm(part).strip(" .")
         if key in _CANON:
             return _CANON[key]
