@@ -548,6 +548,59 @@ class AtlasData:
                  "cluster": int(self.clusters[self.row_of[nid]]) + 1 if nid in self.row_of else None}
                 for nid, score in pairs]
 
+    def refine_neighbors(
+        self,
+        ids: list[int],
+        space: str | None = None,
+        relevant: list[int] | None = None,
+        irrelevant: list[int] | None = None,
+        k: int = 20,
+        alpha: float = 1.0,
+        beta: float = 0.75,
+        gamma: float = 0.5,
+    ) -> dict:
+        """Re-classement interactif Rocchio dans un regard vectoriel."""
+        from ..analysis.rocchio import rocchio_query
+
+        active_space = space or self.spaces.main
+        if active_space not in self.spaces.runs:
+            raise KeyError(f"Espace inconnu : {active_space}")
+        if active_space == "posture":
+            raise ValueError("Le re-classement Rocchio ne s'applique pas au regard « posture » (multi-figures).")
+        self.spaces._open(active_space)
+        known = self.spaces._rows[active_space]
+        seed_ids = [int(i) for i in ids if int(i) in known]
+        if not seed_ids:
+            raise LookupError("Aucune des œuvres de départ n'est présente dans ce regard.")
+        pos_ids = [int(i) for i in (relevant or []) if int(i) in known]
+        neg_ids = [int(i) for i in (irrelevant or []) if int(i) in known and int(i) not in set(pos_ids)]
+
+        q_seeds = self.spaces.vectors(active_space, seed_ids)
+        v_pos = self.spaces.vectors(active_space, pos_ids) if pos_ids else None
+        v_neg = self.spaces.vectors(active_space, neg_ids) if neg_ids else None
+        q_ref = rocchio_query(q_seeds, v_pos, v_neg, alpha=alpha, beta=beta, gamma=gamma)
+
+        exclude = set(seed_ids) | set(neg_ids)
+        pairs = self.spaces.search_vector(active_space, q_ref, k=k, exclude=exclude)
+        neighbors = [
+            {
+                "id": nid,
+                "score": round(score, 4),
+                "label": self.label(nid),
+                "cluster": int(self.clusters[self.row_of[nid]]) + 1 if nid in self.row_of else None,
+            }
+            for nid, score in pairs
+        ]
+        return {
+            "ids": seed_ids,
+            "space": active_space,
+            "relevant": pos_ids,
+            "irrelevant": neg_ids,
+            "params": {"alpha": alpha, "beta": beta, "gamma": gamma},
+            "neighbors": neighbors,
+            "note": "Re-classement Rocchio : piste calculée à partir de vos choix, pas une vérité du corpus.",
+        }
+
     def artwork(self, artwork_id: int, k: int = 20, space: str | None = None) -> dict | None:
         r = self.row_of.get(artwork_id)
         if r is None:

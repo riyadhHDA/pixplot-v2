@@ -558,6 +558,26 @@ function dateEstimate(d) {
     Une piste, pas une datation.</small></div>`;
 }
 
+function renderNeighborItems(list, isPosture, posSet, negSet) {
+  return list.map((n) => {
+    const mir = n.mirrored ? `<span class="mirror-tag" title="Meilleure correspondance en miroir gauche-droite">miroir</span>` : "";
+    const figAttrs = isPosture && n.fig_a != null
+      ? ` data-fig-a="${n.fig_a}" data-fig-b="${n.fig_b ?? 0}" data-mirrored="${n.mirrored ? 1 : 0}"` : "";
+    const mainBtn = `<button type="button" class="neighbor" data-id="${n.id}"${figAttrs} title="${esc(n.label)}${n.mirrored ? " (en miroir)" : ""}">
+      <img src="/api/thumb/256/${n.id}" alt="" loading="lazy">
+      <div class="score">${n.score.toFixed(3)} · groupe ${n.cluster ?? "?"}${mir}</div>
+      <div class="lbl">${esc(pretty(n.label))}</div></button>`;
+    if (isPosture) return mainBtn;
+    const isPos = posSet && posSet.has(n.id);
+    const isNeg = negSet && negSet.has(n.id);
+    const lbl = pretty(n.label);
+    return `<div class="neighbor-card">${mainBtn}<div class="neighbor-fb" role="group" aria-label="Affiner avec ${esc(lbl)}">
+      <button type="button" class="fb-btn fb-pos${isPos ? " on" : ""}" data-id="${n.id}" aria-pressed="${isPos}" title="Plus comme celle-ci (pertinente)" aria-label="Plus comme ${esc(lbl)}">+</button>
+      <button type="button" class="fb-btn fb-neg${isNeg ? " on" : ""}" data-id="${n.id}" aria-pressed="${isNeg}" title="Moins comme celle-ci (non pertinente)" aria-label="Moins comme ${esc(lbl)}">−</button>
+    </div></div>`;
+  }).join("");
+}
+
 function renderFiche(d) {
   const isPosture = d.space === "posture";
   const noFigures = isPosture && (d.posture_figures === 0 || (!d.neighbors.length && d.posture_figures == null));
@@ -567,17 +587,14 @@ function renderFiche(d) {
     ? `<span class="chip warn" title="HDBSCAN ne la rattache à aucune famille">Œuvre « à part »</span>`
     : `<span class="chip">Famille ${d.hdbscan + 1}</span>`;
   const atyp = Math.round(d.atypicality * 100);
+  const refinePos = new Set();
+  const refineNeg = new Set();
+  let refineRound = 0;
+  let refineSeq = 0;
+  let currentNeighbors = d.neighbors;
   const neigh = noFigures
     ? `<div class="empty-posture"><b>Aucune figure détectée</b> dans cette œuvre. Le regard « posture » (spécialisé, en essai) ne s'applique qu'aux œuvres figuratives (~48 % du corpus).</div>`
-    : d.neighbors.map((n) => {
-      const mir = n.mirrored ? `<span class="mirror-tag" title="Meilleure correspondance en miroir gauche-droite">miroir</span>` : "";
-      const figAttrs = isPosture && n.fig_a != null
-        ? ` data-fig-a="${n.fig_a}" data-fig-b="${n.fig_b ?? 0}" data-mirrored="${n.mirrored ? 1 : 0}"` : "";
-      return `<button class="neighbor" data-id="${n.id}"${figAttrs} title="${esc(n.label)}${n.mirrored ? " (en miroir)" : ""}">
-      <img src="/api/thumb/256/${n.id}" alt="" loading="lazy">
-      <div class="score">${n.score.toFixed(3)} · groupe ${n.cluster ?? "?"}${mir}</div>
-      <div class="lbl">${esc(pretty(n.label))}</div></button>`;
-    }).join("");
+    : renderNeighborItems(d.neighbors, isPosture, refinePos, refineNeg);
   const provNote = isPosture
     ? "Regard spécialisé (en essai) : une pose semblable est une piste, pas la preuve qu'un artiste a vu l'autre."
     : "Une proximité est une piste à examiner, pas une preuve de filiation.";
@@ -611,7 +628,8 @@ function renderFiche(d) {
       </details>` : ""}
       <h4>Œuvres les plus proches</h4>
       ${spaceTabs(d.space)}
-      <div class="neighbors">${neigh}</div>
+      ${!isPosture && !noFigures ? `<div class="refine-bar" id="fiche-refine" aria-live="polite"></div>` : ""}
+      <div class="neighbors" id="fiche-neighbors">${neigh}</div>
       <div class="prov">${esc(spaceAbout(d.space))} Vecteurs de l'analyse : ${esc(d.provenance.features)} · ${esc(d.provenance.analysis)}.
         ${provNote}</div>
     </div>`;
@@ -651,11 +669,91 @@ function renderFiche(d) {
     e.currentTarget.querySelector("span").textContent = on ? "Dans le comparateur" : "Comparer";
   });
   $("chip-note").addEventListener("click", () => addToNotebook({
-    kind: "oeuvre", title: pretty(d.label), artwork_ids: [d.id, ...d.neighbors.slice(0, 11).map((n) => n.id)],
-    context: { "œuvre": d.id, voisines: spaceLabel(d.space) },
+    kind: "oeuvre", title: pretty(d.label), artwork_ids: [d.id, ...currentNeighbors.slice(0, 11).map((n) => n.id)],
+    context: { "œuvre": d.id, voisines: spaceLabel(d.space) + (refineRound ? ` (affinées, tour ${refineRound})` : "") },
   }));
   showPanel("fiche", `Œuvre n° ${d.id}`, state.lastList);
-  $("fiche-body").querySelectorAll(".neighbor").forEach((b) => b.addEventListener("click", () => select(Number(b.dataset.id), true)));
+
+  function bindNeighborClicks() {
+    const box = $("fiche-neighbors");
+    if (!box) return;
+    box.querySelectorAll(".neighbor").forEach((b) => b.addEventListener("click", () => select(Number(b.dataset.id), true)));
+    box.querySelectorAll(".fb-pos").forEach((b) => b.addEventListener("click", () => {
+      const nid = Number(b.dataset.id);
+      if (refinePos.has(nid)) refinePos.delete(nid);
+      else { refinePos.add(nid); refineNeg.delete(nid); }
+      const card = b.closest(".neighbor-card");
+      const posBtn = card.querySelector(".fb-pos"), negBtn = card.querySelector(".fb-neg");
+      posBtn.classList.toggle("on", refinePos.has(nid));
+      posBtn.setAttribute("aria-pressed", String(refinePos.has(nid)));
+      negBtn.classList.toggle("on", false);
+      negBtn.setAttribute("aria-pressed", "false");
+      updateRefineBar();
+    }));
+    box.querySelectorAll(".fb-neg").forEach((b) => b.addEventListener("click", () => {
+      const nid = Number(b.dataset.id);
+      if (refineNeg.has(nid)) refineNeg.delete(nid);
+      else { refineNeg.add(nid); refinePos.delete(nid); }
+      const card = b.closest(".neighbor-card");
+      const posBtn = card.querySelector(".fb-pos"), negBtn = card.querySelector(".fb-neg");
+      negBtn.classList.toggle("on", refineNeg.has(nid));
+      negBtn.setAttribute("aria-pressed", String(refineNeg.has(nid)));
+      posBtn.classList.toggle("on", false);
+      posBtn.setAttribute("aria-pressed", "false");
+      updateRefineBar();
+    }));
+  }
+
+  function updateRefineBar(busy) {
+    const bar = $("fiche-refine");
+    if (!bar) return;
+    const nPos = refinePos.size, nNeg = refineNeg.size;
+    if (nPos === 0 && nNeg === 0 && refineRound === 0) {
+      bar.innerHTML = `<span class="refine-hint">Marquez « + » (plus comme celle-ci) ou « − » (moins) sur des voisines, puis affinez.</span>`;
+      return;
+    }
+    const counts = `+${nPos} / −${nNeg}${refineRound ? ` · tour ${refineRound}` : ""}`;
+    bar.innerHTML = `<div class="refine-controls">
+      <span class="refine-counts">${counts}</span>
+      <button type="button" class="chip on" id="refine-go" ${busy || (nPos + nNeg === 0) ? "disabled" : ""}>${busy ? "Calcul…" : "Affiner"}</button>
+      <button type="button" class="chip" id="refine-reset" ${busy ? "disabled" : ""}>Réinitialiser</button>
+    </div>${refineRound ? `<div class="refine-note">Liste affinée (Rocchio) : piste calculée d'après vos choix, pas une vérité du corpus.</div>` : ""}`;
+    const goBtn = $("refine-go");
+    if (goBtn) goBtn.addEventListener("click", async () => {
+      const seq = ++refineSeq;
+      updateRefineBar(true);
+      try {
+        const res = await sendJSON("/api/refine", {
+          ids: [d.id], space: d.space,
+          relevant: Array.from(refinePos), irrelevant: Array.from(refineNeg), k: 20,
+        });
+        if (seq !== refineSeq || state.selected !== d.id) return;
+        refineRound += 1;
+        currentNeighbors = res.neighbors || [];
+        $("fiche-neighbors").innerHTML = renderNeighborItems(currentNeighbors, false, refinePos, refineNeg);
+        bindNeighborClicks();
+        updateRefineBar(false);
+      } catch (err) {
+        if (seq !== refineSeq || state.selected !== d.id) return;
+        toast(`Affinage impossible : ${err.message}`);
+        updateRefineBar(false);
+      }
+    });
+    const rstBtn = $("refine-reset");
+    if (rstBtn) rstBtn.addEventListener("click", () => {
+      refineSeq++;
+      refinePos.clear();
+      refineNeg.clear();
+      refineRound = 0;
+      currentNeighbors = d.neighbors;
+      $("fiche-neighbors").innerHTML = renderNeighborItems(currentNeighbors, false, refinePos, refineNeg);
+      bindNeighborClicks();
+      updateRefineBar(false);
+    });
+  }
+
+  bindNeighborClicks();
+  updateRefineBar(false);
   $("chip-fly").addEventListener("click", () => { const [x, y] = posOf(d.id); flyTo(x, y, Math.max(state.viewState.zoom, state.fitZoom + 3)); });
   $("chip-group").addEventListener("click", () => {
     const li = document.querySelector(`.group[data-cluster="${d.cluster - 1}"]`);
@@ -704,10 +802,10 @@ function renderFiche(d) {
     }
   });
   $("chip-export").addEventListener("click", (e) => exportPack({
-    ids: [d.id, ...d.neighbors.map((n) => n.id)],
+    ids: [d.id, ...currentNeighbors.map((n) => n.id)],
     title: `${pretty(d.label)} et ses voisines`,
-    selection: { "méthode": `œuvre et ses plus proches voisines (${spaceLabel(d.space)}), depuis l'Atlas`, "œuvre de départ": `${d.id} — ${d.label}` },
-    scores: Object.fromEntries(d.neighbors.map((n) => [n.id, n.score])),
+    selection: { "méthode": `œuvre et ses plus proches voisines (${spaceLabel(d.space)}${refineRound ? `, affinées Rocchio tour ${refineRound}` : ""}), depuis l'Atlas`, "œuvre de départ": `${d.id} — ${d.label}` },
+    scores: Object.fromEntries(currentNeighbors.map((n) => [n.id, n.score])),
   }, e.currentTarget));
   state.drawing = false;
   $("fiche").scrollTop = 0;

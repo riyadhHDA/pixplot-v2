@@ -74,6 +74,20 @@ class RegionQuery(BaseModel):
     k: int = Field(30, ge=1, le=200)
 
 
+class RefineBody(BaseModel):
+    ids: list[int] = Field(..., min_length=1, max_length=50)
+    space: str | None = None
+    regard: str | None = None
+    relevant: list[int] = Field(default_factory=list, max_length=100)
+    pertinentes: list[int] = Field(default_factory=list, max_length=100)
+    irrelevant: list[int] = Field(default_factory=list, max_length=100)
+    non_pertinentes: list[int] = Field(default_factory=list, max_length=100)
+    k: int = Field(20, ge=1, le=100)
+    alpha: float = Field(1.0, ge=0.0, le=5.0)
+    beta: float = Field(0.75, ge=0.0, le=5.0)
+    gamma: float = Field(0.5, ge=0.0, le=5.0)
+
+
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "testserver"})
 _SAFE_SPACE_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
@@ -317,6 +331,23 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
         if out is None:
             raise HTTPException(404, "Œuvre absente de cette analyse")
         return out
+
+    @app.post("/api/refine")
+    def refine(body: RefineBody):
+        space = body.space or body.regard
+        relevant = body.relevant or body.pertinentes
+        irrelevant = body.irrelevant or body.non_pertinentes
+        try:
+            return data.refine_neighbors(
+                body.ids, space=space, relevant=relevant, irrelevant=irrelevant,
+                k=body.k, alpha=body.alpha, beta=body.beta, gamma=body.gamma,
+            )
+        except KeyError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
 
     # ------------------------------------------------------------- carnet de recherche
     from ..notebook import Notebook

@@ -189,6 +189,25 @@ class Spaces:
             return []
         return idx.similar(int(artwork_id), k=k, allow_mirror=True)
 
+    def search_vector(self, key: str, q: np.ndarray, k: int = 20,
+                      exclude: set[int] | None = None) -> list[tuple[int, float]]:
+        """Les ``k`` plus proches œuvres d'un vecteur requête ``q`` dans cet espace."""
+        store = self._open(key)
+        q_vec = np.asarray(q, dtype=np.float32).ravel()
+        norm = float(np.linalg.norm(q_vec))
+        if norm > 1e-12:
+            q_vec = q_vec / norm
+        excl = exclude or set()
+        index = self._indexes[key]
+        want = k + len(excl) + 10
+        if index is not None:
+            found, scores = index.search(q_vec, k=want)
+            pairs = list(zip(found[0].tolist(), scores[0].tolist()))
+        else:
+            pairs = store.search(q_vec, k=want)
+        allowed = self.data.row_of
+        return [(int(i), float(s)) for i, s in pairs if i >= 0 and i not in excl and i in allowed][:k]
+
     def neighbors(self, key: str, artwork_id: int, k: int = 20) -> list[tuple[int, float]]:
         """Les ``k`` plus proches voisines dans cet espace, limitées aux œuvres de l'analyse."""
         if key == "posture" and self.posture_index(key) is not None:

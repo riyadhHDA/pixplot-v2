@@ -121,3 +121,52 @@ def test_rocchio_bench_et_cli_sur_corpus_synthetique(atlas_env):
     assert len(reports) >= 1
     saved = json.loads(reports[-1].read_text(encoding="utf-8"))
     assert saved["rounds"] == 2
+
+
+def test_api_refine_route(atlas_env):
+    from fastapi.testclient import TestClient
+    from pixplot.api.app import create_app
+    from pixplot.api.data import AtlasData
+
+    s, _ = atlas_env
+    client = TestClient(create_app(AtlasData.load(s)))
+    m = client.get("/api/map").json()
+    ids = m["ids"]
+    seed_id = ids[0]
+    art = client.get(f"/api/artwork/{seed_id}").json()
+    neigh_ids = [n["id"] for n in art["neighbors"]]
+    assert len(neigh_ids) >= 3
+
+    # Appel standard (anglais)
+    r = client.post("/api/refine", json={
+        "ids": [seed_id],
+        "space": art["space"],
+        "relevant": [neigh_ids[-1]],
+        "irrelevant": [neigh_ids[0]],
+        "k": 10,
+    })
+    assert r.status_code == 200
+    body = r.json()
+    assert body["space"] == art["space"]
+    assert "piste" in body["note"].lower()
+    returned_ids = [n["id"] for n in body["neighbors"]]
+    assert seed_id not in returned_ids
+    assert neigh_ids[0] not in returned_ids
+    assert len(returned_ids) <= 10
+
+    # Alias français (regard, pertinentes, non_pertinentes)
+    r_fr = client.post("/api/refine", json={
+        "ids": [seed_id],
+        "regard": "couleur",
+        "pertinentes": [neigh_ids[1]],
+        "non_pertinentes": [neigh_ids[0]],
+        "k": 5,
+    })
+    assert r_fr.status_code == 200
+    assert r_fr.json()["space"] == "couleur"
+    assert len(r_fr.json()["neighbors"]) == 5
+
+    # Erreurs propres
+    assert client.post("/api/refine", json={"ids": [seed_id], "space": "inexistant"}).status_code == 400
+    assert client.post("/api/refine", json={"ids": [999999]}).status_code == 404
+
