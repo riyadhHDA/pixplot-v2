@@ -144,7 +144,7 @@ def build_pack(
                 T = np.asarray(np.load(tp / "global.npy", mmap_mode="r")[[tpos[i] for i in ids]], dtype=np.float32)
                 T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-12)
                 text_S = T @ T.T
-    except Exception:
+    except (OSError, ValueError, KeyError):
         text_S = None
 
     pairs = []

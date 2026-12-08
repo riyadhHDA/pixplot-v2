@@ -33,6 +33,7 @@ secondes peut rester tout à fait pertinente pour une comparaison d'histoire de 
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import json
 import sqlite3
@@ -550,12 +551,10 @@ def encode_missing_dino(
         )
     # Libère la mémoire GPU avant de charger SigLIP 2
     del enc
-    try:
+    with contextlib.suppress(ImportError, RuntimeError):
         import torch
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
-    except Exception:
-        pass
     return {
         iid: (G_ex[i].astype(np.float32), R_ex[i].astype(np.float32), (int(S_ex[i, 0]), int(S_ex[i, 1])))
         for i, iid in enumerate(want_ids)

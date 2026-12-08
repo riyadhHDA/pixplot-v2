@@ -949,12 +949,9 @@ def cmd_iconclass(args) -> int:
     analysis = _analysis_arg(s, args.analysis)
     path = iconclass.name_groups(analysis, s)
     data = json.loads(path.read_text(encoding="utf-8"))
-    names = {}
-    try:
-        from .analysis.naming import load_names
-        names = load_names(analysis)
-    except Exception:
-        pass
+    from .analysis.naming import load_names
+
+    names = load_names(analysis)
     print(f"Analyse : {analysis.id}")
     print(f"Méthode : {data['method']}")
     print()

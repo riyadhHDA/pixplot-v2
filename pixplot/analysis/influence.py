@@ -177,7 +177,7 @@ def sparql_query(query: str, *, timeout: float = 60.0, retries: int = 4, delay: 
                 continue
             r.raise_for_status()
             return r.json()
-        except Exception as e:
+        except (httpx.HTTPError, ValueError, OSError) as e:
             last_err = e
             time.sleep(delay * (2 ** attempt))
     raise RuntimeError(f"Échec de la requête SPARQL Wikidata après {retries} tentatives : {last_err}")
