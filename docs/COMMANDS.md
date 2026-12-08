@@ -95,6 +95,7 @@ proof: the benchmarks measure what each regard finds, not what is true.
 | `pixplot pairs generate` | proposes pairs to review, by type | `-n`, `--seed` |
 | `pixplot pairs bench` | which regard finds which resemblance, on the validated pairs | `--spaces`, `--proposed` |
 | `pixplot pairs ci` | confidence intervals of the last `pairs bench` (bootstrap) | `--boot`, `--all-origins` |
+| `pixplot pairs rocchio` | simulated Rocchio relevance-feedback benchmark (tune/test split, random control, 95% CIs) | `--spaces`, `--rounds`, `--pairs`, `--boot`, `--seed` |
 | `pixplot composition` | "composition" benchmark: regards, PE-Spatial, 4 × 4 layouts | — |
 | `pixplot zonebench` | find a zone with words: RichArt benchmark | `--encoders` |
 | `pixplot textbench` | sentence search, on the MMArt descriptions | `-n`, `--encoders` |

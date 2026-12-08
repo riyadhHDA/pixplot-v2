@@ -1089,6 +1089,8 @@ def cmd_pairs(args) -> int:
         return 0
     if args.action == "ci":
         return _pairs_ci(args, path)
+    if args.action == "rocchio":
+        return _pairs_rocchio(args, s, path)
 
     from .api.data import AtlasData
     from .api.spaces import Spaces
@@ -1206,6 +1208,68 @@ def _pairs_ci(args, path) -> int:
     out = report.with_name(report.stem.replace("pairs_report_", "pairs_ci_") + ".json")
     out.write_text(json.dumps({"report": report.name, **ci}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\nDétail (tous les couples de regards) : {out}")
+    return 0
+
+
+def _pairs_rocchio(args, s, path) -> int:
+    """Banc simulé de re-classement interactif Rocchio sur les paires validées."""
+    import json
+    from pathlib import Path
+
+    from .analysis.pairbench import load_pairs
+    from .analysis.rocchio import run_rocchio_bench
+    from .api.data import AtlasData
+    from .catalog import db
+    from .catalog.metadata import get_metadata
+
+    src = Path(args.pairs) if args.pairs else path
+    pairs = load_pairs(src)
+    if not pairs:
+        raise SystemExit(f"Aucune paire trouvée dans {src}.")
+    data = AtlasData.load(s, _analysis_arg(s, args.analysis))
+    ids = [int(i) for i in data.ids]
+    conn = db.connect(s.catalog_path)
+    meta = get_metadata(conn, ids)
+    conn.close()
+
+    keys = [k.strip() for k in args.spaces.split(",") if k.strip()] if args.spaces else None
+    rep = run_rocchio_bench(
+        data.spaces, ids, pairs, meta, spaces=keys,
+        rounds=args.rounds, n_boot=args.boot, seed=args.seed,
+    )
+    rep["analysis"] = data.analysis.id
+    rep["pairs_source"] = str(src)
+
+    print(f"\nBanc simulé Rocchio · {data.analysis.id} · {len(ids)} œuvres · "
+          f"{rep['n_pairs_tune']} paires réglage / {rep['n_pairs_test']} test · {args.rounds} tours")
+    for sp, sdata in rep["spaces"].items():
+        p = sdata["params"]
+        print(f"\nRegard « {sp} » · α={p['alpha']} β={p['beta']} γ={p['gamma']} "
+              f"(réglage n={sdata['n_tune_queries']}, test n={sdata['n_test_queries']})")
+        for rd_k, rdata in sdata.get("rounds", {}).items():
+            for orig in ("annotée", "métadonnées"):
+                st = rdata["by_origin"].get(orig)
+                if not st or not st.get("n_queries"):
+                    continue
+                b, r, c = st["before"], st["rocchio"], st["control"]
+                dc_b = st["vs_before"]["centile"]
+                dc_c = st["vs_control"]["centile"]
+                dm_c = st["vs_control"]["median_rank_gain"]
+                print(
+                    f"  T{rd_k} {orig:<11} (n={st['n_queries']:>4}, {st['n_pairs']:>3} p.) | "
+                    f"méd. {b['median_rank']:>6.0f}→{r['median_rank']:>6.0f} (tém.{c['median_rank']:>6.0f}) | "
+                    f"R@10 {r['r10']:>4.1%} (tém.{c['r10']:>4.1%}) | "
+                    f"cent. {b['centile']:.3f}→{r['centile']:.3f} "
+                    f"Δav={dc_b['diff']:+.4f} [{dc_b['ci'][0]:+.4f},{dc_b['ci'][1]:+.4f}] "
+                    f"Δtém={dc_c['diff']:+.4f} [{dc_c['ci'][0]:+.4f},{dc_c['ci'][1]:+.4f}] p={dc_c['p']:.3f} "
+                    f"(Δméd_tém={dm_c['diff']:+.0f})"
+                )
+
+    out_dir = path.parent / "rocchio"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"rocchio_report_{Path(data.analysis.path).name}.json"
+    out.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"\nRapport : {out}")
     return 0
 
 
@@ -1915,9 +1979,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_composition)
 
     p = sub.add_parser("pairs", help="banc d'essai par paires : quel regard retrouve quelle ressemblance")
-    p.add_argument("action", choices=["types", "add", "list", "generate", "bench", "ci"])
+    p.add_argument("action", choices=["types", "add", "list", "generate", "bench", "ci", "rocchio"])
     p.add_argument("--report", help="pour ci : rapport de `pairs bench` (défaut : le dernier)")
-    p.add_argument("--boot", type=int, default=2000, help="pour ci : nombre de tirages bootstrap")
+    p.add_argument("--pairs", help="pour rocchio : fichier CSV de paires (défaut : <données>/bench/pairs.csv)")
+    p.add_argument("--rounds", type=int, default=3, help="pour rocchio : nombre de tours simulés (défaut : 3)")
+    p.add_argument("--boot", type=int, default=2000, help="pour ci / rocchio : nombre de tirages bootstrap")
     p.add_argument("--all-origins", action="store_true",
                    help="pour ci : inclure les paires tirées des métadonnées")
     p.add_argument("ids", nargs="*", type=int, help="pour add : les deux numéros d'œuvre")

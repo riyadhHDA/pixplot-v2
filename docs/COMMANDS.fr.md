@@ -96,6 +96,7 @@ pas une preuve : les bancs mesurent ce que chaque regard retrouve, pas ce qui es
 | `pixplot pairs generate` | propose des paires à relire, par type | `-n`, `--seed` |
 | `pixplot pairs bench` | quel regard retrouve quelle ressemblance, sur les paires validées | `--spaces`, `--proposed` |
 | `pixplot pairs ci` | intervalles de confiance du dernier `pairs bench` (bootstrap) | `--boot`, `--all-origins` |
+| `pixplot pairs rocchio` | banc simulé de re-classement interactif Rocchio (réglage/test, témoin hasard, IC 95 %) | `--spaces`, `--rounds`, `--pairs`, `--boot`, `--seed` |
 | `pixplot composition` | banc « composition » : regards, PE-Spatial, dispositions 4 × 4 | — |
 | `pixplot zonebench` | chercher une zone avec des mots : banc RichArt | `--encoders` |
 | `pixplot textbench` | recherche par phrase, sur les descriptions MMArt | `-n`, `--encoders` |
