@@ -134,7 +134,7 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
                               details={int(k): v for k, v in q.details.items() if len(v) == 4},
                               scores={int(k): v for k, v in q.scores.items()})
         except ValueError as exc:
-            raise HTTPException(400, str(exc))
+            raise HTTPException(400, str(exc)) from exc
         return FileResponse(path, media_type="application/zip", filename=path.name)
 
     @app.get("/api/search/status")
@@ -146,25 +146,25 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
         try:
             return engines.region(q.id, q.box, k=q.k)
         except SearchUnavailable as exc:
-            raise HTTPException(503, str(exc))
-        except KeyError:
-            raise HTTPException(404, "Œuvre ou image originale introuvable")
+            raise HTTPException(503, str(exc)) from exc
+        except KeyError as exc:
+            raise HTTPException(404, "Œuvre ou image originale introuvable") from exc
         except ValueError as exc:
-            raise HTTPException(400, str(exc))
+            raise HTTPException(400, str(exc)) from exc
 
     @app.get("/api/search/text")
     def search_text(q: str = Query(..., min_length=2, max_length=300), k: int = Query(60, ge=1, le=500)):
         try:
             return engines.text(q, k=k)
         except SearchUnavailable as exc:
-            raise HTTPException(503, str(exc))
+            raise HTTPException(503, str(exc)) from exc
 
     @app.get("/api/search/zones")
     def search_zones(q: str = Query(..., min_length=2, max_length=300), k: int = Query(60, ge=1, le=300)):
         try:
             return engines.zones(q, k=k)
         except SearchUnavailable as exc:
-            raise HTTPException(503, str(exc))
+            raise HTTPException(503, str(exc)) from exc
 
     @app.get("/api/search/artemis")
     def search_artemis(
@@ -260,7 +260,7 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
         try:
             return JSONResponse(engines.concept_axes(x, y, k=k, include_coords=True))
         except SearchUnavailable as exc:
-            raise HTTPException(503, str(exc))
+            raise HTTPException(503, str(exc)) from exc
 
     @app.get("/api/layout/{space}")
     def space_layout(space: str):
@@ -331,7 +331,7 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
         try:
             return notebook.add(entry.title, entry.kind, entry.note, entry.artwork_ids, entry.context)
         except ValueError as exc:
-            raise HTTPException(400, str(exc))
+            raise HTTPException(400, str(exc)) from exc
 
     @app.patch("/api/notebook/{entry_id}")
     def notebook_update(entry_id: int, patch: NotePatch):
@@ -379,7 +379,7 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
                 p = pairbench.add_pair(pairs_file, pairbench.Pair(pair.a, pair.b, pair.type, "annotée",
                                                                   pair.status, pair.source, pair.note))
         except ValueError as exc:
-            raise HTTPException(400, str(exc))
+            raise HTTPException(400, str(exc)) from exc
         return p.__dict__
 
     # ------------------------------------------------------------- relecture rapide (façon Anki)
@@ -459,8 +459,8 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
     def compare(ids: str = Query(..., description="identifiants séparés par des virgules")):
         try:
             wanted = [int(x) for x in ids.split(",") if x.strip()]
-        except ValueError:
-            raise HTTPException(400, "Identifiants invalides")
+        except ValueError as exc:
+            raise HTTPException(400, "Identifiants invalides") from exc
         if not 2 <= len(wanted) <= 6:
             raise HTTPException(400, "Comparer de 2 à 6 œuvres")
         missing = [i for i in wanted if i not in data.row_of]
@@ -619,8 +619,8 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
             raise HTTPException(400, f"Tailles disponibles : {THUMB_SIZES}")
         try:
             wanted = [int(x) for x in ids.split(",") if x][:128]
-        except ValueError:
-            raise HTTPException(400, "ids : des numéros séparés par des virgules")
+        except ValueError as exc:
+            raise HTTPException(400, "ids : des numéros séparés par des virgules") from exc
         parts = []
         for i in wanted:
             p = thumb_path(data.settings.thumbs_dir, i, size) if i in data.row_of else None

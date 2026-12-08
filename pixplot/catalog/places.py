@@ -141,23 +141,25 @@ def derive_from_metadata(conn, meta: dict[int, dict[str, str]], sources: dict[tu
     ensure(conn)
     conn.execute("DELETE FROM places WHERE source LIKE 'déduit%'")
     counts: dict[str, int] = {}
+
+    def put(aid: int, t: str, name: str, date=None, inst=False, why=""):
+        add_place(conn, aid, t, name, date=date, source=f"déduit : {why}", institution=inst)
+        counts[t] = counts.get(t, 0) + 1
+
     for aid, m in meta.items():
-        def put(t, name, date=None, inst=False, why=""):
-            add_place(conn, aid, t, name, date=date, source=f"déduit : {why}", institution=inst)
-            counts[t] = counts.get(t, 0) + 1
         for key in ("repository", "institution", "holding_institution", "musee", "museum"):
             if m.get(key):
-                put("conservation", m[key], inst=True, why=f"métadonnée « {key} »")
+                put(aid, "conservation", m[key], inst=True, why=f"métadonnée « {key} »")
                 break
         artist = m.get("artist") or ""
         for rx, t, word in ((_BORN, "naissance_artiste", "born"), (_NE, "naissance_artiste", "né"),
                             (_DIED, "deces_artiste", "died"), (_MORT, "deces_artiste", "mort")):
             if (hit := rx.search(artist)) and gazetteer.find_city(hit.group(1)):
                 y = re.search(r"\b(1[0-9]{3})\b", artist[hit.end(): hit.end() + 12])
-                put(t, hit.group(1).strip(), date=y.group(1) if y else None, why=f"notice de l'artiste (« {word} »)")
+                put(aid, t, hit.group(1).strip(), date=y.group(1) if y else None, why=f"notice de l'artiste (« {word} »)")
         for key in ("place", "lieu"):
             if m.get(key):
-                put("non_precise", m[key], why=f"métadonnée « {key} »")
+                put(aid, "non_precise", m[key], why=f"métadonnée « {key} »")
                 break
     conn.commit()
     return counts

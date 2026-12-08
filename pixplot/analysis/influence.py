@@ -77,8 +77,7 @@ def _parse_year(raw: str | None) -> int | None:
 
 def _norm_text(s: str) -> str:
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii")
-    s = re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
-    return s
+    return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
 
 
 def slug_to_name(slug: str) -> str:
@@ -499,7 +498,7 @@ def build_controls(artists_data: dict, links: list[dict], *, min_works: int = MI
         pool.append((slug, info["qid"], b, info.get("death_year"), info["dominant_style"]))
 
     buckets: dict[str, list[dict]] = {t: [] for t in CONTROL_TIERS}
-    for s_slug, s_qid, sb, sd, s_st in pool:
+    for s_slug, s_qid, sb, _sd, s_st in pool:
         for t_slug, t_qid, tb, td, t_st in pool:
             if s_slug == t_slug or frozenset((s_slug, t_slug)) in known_undirected:
                 continue

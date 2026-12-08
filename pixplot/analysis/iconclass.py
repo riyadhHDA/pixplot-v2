@@ -64,10 +64,11 @@ def fetch(dest: Path, say=print) -> Path:
 def _load(dest: Path, lang: str) -> dict[str, str]:
     out: dict[str, str] = {}
     for f in sorted(glob.glob(str(dest / f"txt_{lang}_*.txt"))):
-        for line in open(f, encoding="utf-8"):
-            if "|" in line:
-                n, t = line.rstrip("\n").split("|", 1)
-                out[n] = t
+        with open(f, encoding="utf-8") as fh:
+            for line in fh:
+                if "|" in line:
+                    n, t = line.rstrip("\n").split("|", 1)
+                    out[n] = t
     return out
 
 
@@ -77,8 +78,7 @@ def clean(label: str) -> str:
     s = re.sub(r"'[^']*' \(Ripa\)", "", s)
     s = s.replace(" ~ ", ", ").replace("~", ", ")
     s = re.sub(r"\s+", " ", s).strip(" ;,.")
-    s = re.sub(r" ([,;])", r"\1", s)
-    return s
+    return re.sub(r" ([,;])", r"\1", s)
 
 
 MAX_DEPTH = 7          # « 41A6711 fleurs dans un vase » oui ; au-delà, des épisodes trop précis

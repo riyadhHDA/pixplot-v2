@@ -46,7 +46,7 @@ from ..imageio import open_image
 from ..index.regions import cell_boxes, patches_per_side, square_to_image
 from ..runs import Run
 from .correspondences import GRID, cells_of, correspondences, load_or_compute_cell_means
-from .pairbench import Pair, TYPES, load_pairs
+from .pairbench import Pair, TYPES
 
 CENTER_CELLS = (5, 6, 9, 10)
 FILL_MODES = ("mean", "blur")

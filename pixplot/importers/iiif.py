@@ -169,7 +169,7 @@ def image_url(canvas: dict, max_size: int) -> str | None:
     if not isinstance(body, dict):
         return None
     if body.get("type") == "Choice" or body.get("@type") == "oa:Choice":
-        body = (body.get("items") or [body.get("default")] or [None])[0] or {}
+        body = (body.get("items") or [body.get("default")])[0] or {}
     services = body.get("service") or []
     if isinstance(services, dict):
         services = [services]

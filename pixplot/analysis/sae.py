@@ -235,9 +235,11 @@ def meta_label(feat: dict, min_share: float = META_SHARE_MIN) -> dict | None:
     best = None
     for key in ("style", "genre", "artist"):
         lab = (feat.get("labels") or {}).get(key)
-        if lab and lab.get("value") and float(lab.get("share", 0)) >= min_share:
-            if best is None or float(lab["share"]) > best["share"]:
-                best = {"key": key, "value": str(lab["value"]), "share": float(lab["share"])}
+        if not lab or not lab.get("value"):
+            continue
+        share = float(lab.get("share", 0))
+        if share >= min_share and (best is None or share > best["share"]):
+            best = {"key": key, "value": str(lab["value"]), "share": share}
     return best
 
 

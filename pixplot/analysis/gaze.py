@@ -362,11 +362,10 @@ def local_contrast_map(img: Image.Image, size: int = 128) -> np.ndarray:
     if hi > lo + 1e-8:
         scaled = ((comb - lo) / (hi - lo) * 255.0).astype(np.uint8)
         smooth_r = max(1.5, size * 0.025)
-        out = np.asarray(
+        return np.asarray(
             Image.fromarray(scaled, mode="L").filter(ImageFilter.GaussianBlur(radius=smooth_r)),
             dtype=np.float32,
         ) / 255.0
-        return out
     return np.zeros((size, size), dtype=np.float32)
 
 
@@ -687,7 +686,7 @@ def evaluate_why(
     if neighbor_pool == "avatt":
         sim = G_avatt @ G_avatt.T
         np.fill_diagonal(sim, -np.inf)
-        for i, p in enumerate(matched):
+        for i in range(len(matched)):
             s_row = np.where(sim[i] >= 0.98, -np.inf, sim[i])
             j = int(np.argmax(s_row))
             nb = matched[j]
@@ -710,7 +709,7 @@ def evaluate_why(
                 if row_s[j] > best_sim[i]:
                     best_sim[i] = float(row_s[j])
                     best_aid[i] = int(blk_ids[j])
-        for i, p in enumerate(matched):
+        for i in range(len(matched)):
             nb_aid = int(best_aid[i])
             rb = row_of[nb_aid]
             neighbors.append((

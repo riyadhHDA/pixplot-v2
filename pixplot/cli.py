@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import html
 import sys
 from pathlib import Path
@@ -1990,10 +1991,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):  # accents corrects dans toutes les consoles
-        try:
+        with contextlib.suppress(AttributeError, ValueError):
             stream.reconfigure(encoding="utf-8")
-        except (AttributeError, ValueError):
-            pass
     args = build_parser().parse_args(argv)
     if args.func is None:
         print(f"Pas encore implémenté : {args.todo}", file=sys.stderr)

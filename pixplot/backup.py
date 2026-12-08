@@ -12,6 +12,7 @@ groupes). Le travail de l'historien, non : les paires relues à la main (``bench
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import json
 import shutil
@@ -49,10 +50,8 @@ def _notebook_json(path: Path) -> str:
     for r in rows:
         e = dict(r)
         for k in ("artwork_ids", "context"):
-            try:
+            with contextlib.suppress(TypeError, ValueError):
                 e[k] = json.loads(e[k])
-            except (TypeError, ValueError):
-                pass
         entries.append(e)
     return json.dumps(entries, ensure_ascii=False, indent=1) + "\n"
 

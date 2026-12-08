@@ -21,7 +21,6 @@ classement par similarité cosinus est préservé (à la perte de la PCA près).
 
 from __future__ import annotations
 
-import json
 import os
 import tempfile
 import time
@@ -213,7 +212,6 @@ def build_zone_index(zone_run: Run, runs_dir: Path | None = None, pca_dim: int =
     done = np.load(p / "done.npy")
     Zs = np.load(p / "zones.npy", mmap_mode="r")
     rows = np.flatnonzero(done)
-    Z = Zs.shape[1]
     rng = np.random.default_rng(SEED)
     sample_rows = rng.choice(rows, min(len(rows), 20_000), replace=False)
     sample = np.asarray(Zs[np.sort(sample_rows)], dtype=np.float32).reshape(-1, Zs.shape[2])

@@ -11,7 +11,6 @@ Les sorties standard sont réservées au protocole : aucun ``print`` ici.
 from __future__ import annotations
 
 import io
-from pathlib import Path
 
 import numpy as np
 from PIL import Image as PILImage, ImageDraw, ImageFont

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..encoders.base import Encoder, letterbox_box
+from ..encoders.base import Encoder
 from ..features.extract import OK
 from ..features.regions import DEFAULT_GRIDS, letterbox_mask, pool_regions
 from ..imageio import open_image

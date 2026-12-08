@@ -145,8 +145,7 @@ class ArtEmisStore:
         return self.db_path.exists() or self.json_path.exists()
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True)
-        return conn
+        return sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True)
 
     def _load_json(self) -> dict[str, dict]:
         if self._json_cache is None:
