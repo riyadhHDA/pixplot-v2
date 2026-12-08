@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageFont, ImageOps
 
 # Les scans de musée dépassent souvent la limite par défaut de Pillow (~89 Mpx).
 Image.MAX_IMAGE_PIXELS = 500_000_000
@@ -67,3 +67,13 @@ def open_image(path: str | Path, target: int | None = None) -> Image.Image:
         else:
             im.load()
     return to_rgb(im)
+
+
+def load_font(size: int):
+    """Charge une police lisible disponible sur le système, sinon celle par défaut de Pillow."""
+    for name in ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf"):
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            continue
+    return ImageFont.load_default()

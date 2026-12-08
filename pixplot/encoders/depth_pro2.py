@@ -315,14 +315,10 @@ class DepthPro2Encoder(Encoder):
         return EncodedBatch(global_vectors=vecs.float().cpu().numpy())
 
     def runtime_stats(self) -> dict:
-        if self.device == "cpu":
-            return {"device": "cpu"}
-        torch = self._torch
-        return {
-            "device": torch.cuda.get_device_name(0),
-            "vram_peak_mib": round(torch.cuda.max_memory_allocated() / 2**20),
-            "amp_dtype": str(self.amp_dtype).replace("torch.", ""),
-        }
+        stats = super().runtime_stats()
+        if self.device != "cpu":
+            stats["amp_dtype"] = str(self.amp_dtype).replace("torch.", "")
+        return stats
 
     def describe(self) -> dict:
         return {

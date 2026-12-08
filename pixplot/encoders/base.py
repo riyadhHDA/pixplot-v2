@@ -87,7 +87,16 @@ class Encoder(ABC):
 
     def runtime_stats(self) -> dict:
         """Mesures d'exécution à consigner dans le manifest (ex. VRAM maximale)."""
-        return {}
+        device = getattr(self, "device", None)
+        if device is None:
+            return {}
+        torch = getattr(self, "_torch", None)
+        if device == "cpu" or torch is None:
+            return {"device": "cpu"}
+        return {
+            "device": torch.cuda.get_device_name(0),
+            "vram_peak_mib": round(torch.cuda.max_memory_allocated() / 2**20),
+        }
 
     def describe(self) -> dict:
         """Ce qui est écrit dans le manifest du run."""

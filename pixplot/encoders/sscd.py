@@ -98,15 +98,6 @@ class SSCDEncoder(Encoder):
         feats = torch.nn.functional.normalize(feats.float(), dim=-1)
         return EncodedBatch(global_vectors=feats.cpu().numpy())
 
-    def runtime_stats(self) -> dict:
-        if self.device == "cpu":
-            return {"device": "cpu"}
-        torch = self._torch
-        return {
-            "device": torch.cuda.get_device_name(0),
-            "vram_peak_mib": round(torch.cuda.max_memory_allocated() / 2**20),
-        }
-
     def describe(self) -> dict:
         return {
             **super().describe(),

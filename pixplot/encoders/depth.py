@@ -161,15 +161,6 @@ class DepthAnythingEncoder(Encoder):
         vecs = torch.where(norms > tol, centered / norms.clamp(min=1e-12), torch.zeros_like(centered))
         return EncodedBatch(global_vectors=vecs.float().cpu().numpy())
 
-    def runtime_stats(self) -> dict:
-        if self.device == "cpu":
-            return {"device": "cpu"}
-        torch = self._torch
-        return {
-            "device": torch.cuda.get_device_name(0),
-            "vram_peak_mib": round(torch.cuda.max_memory_allocated() / 2**20),
-        }
-
     def describe(self) -> dict:
         return {
             **super().describe(),

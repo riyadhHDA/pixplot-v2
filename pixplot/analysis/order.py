@@ -11,34 +11,15 @@ vignette et l'état de la photographie les influencent. Elles ne disent rien de 
 from __future__ import annotations
 
 import json
-import os
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
 
 import numpy as np
 
+from ..runs import atomic_save_npy
+
 FILE = "ordre.npy"
-
-
-def _atomic_save_npy(path: Path, arr: np.ndarray) -> None:
-    """Écriture atomique d'un fichier ``.npy`` (temporaire dans le même dossier puis ``os.replace``)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            "wb", dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False,
-        ) as f:
-            tmp_path = Path(f.name)
-            np.save(f, arr)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp_path, path)
-        tmp_path = None
-    finally:
-        if tmp_path is not None and tmp_path.exists():
-            tmp_path.unlink(missing_ok=True)
 
 
 def _one(path: Path) -> tuple[float, float]:
@@ -72,9 +53,9 @@ def compute(analysis, settings, workers: int = 8, say: Callable[[str], None] = p
         for k, (r, hc) in enumerate(zip(todo, pool.map(_one, paths, chunksize=64))):
             out[r] = hc
             if k and k % 10_000 == 0:
-                _atomic_save_npy(out_path, out)
+                atomic_save_npy(out_path, out)
                 say(f"  {k}/{len(todo)}")
-    _atomic_save_npy(out_path, out)
+    atomic_save_npy(out_path, out)
     return out_path
 
 

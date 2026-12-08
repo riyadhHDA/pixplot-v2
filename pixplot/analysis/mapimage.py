@@ -10,22 +10,14 @@ import json
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 from ..catalog.ingest import thumb_path
+from ..imageio import load_font
 from ..runs import Run
 
 PALETTE = [(230, 159, 0), (86, 180, 233), (0, 158, 115), (240, 228, 66),
            (0, 114, 178), (213, 94, 0), (204, 121, 167), (170, 170, 170)]
-
-
-def _font(size: int):
-    for name in ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf"):
-        try:
-            return ImageFont.truetype(name, size)
-        except OSError:
-            continue
-    return ImageFont.load_default()
 
 
 def render_map(analysis: Run, thumbs_dir: Path, out: Path, size: int = 4000, thumb: int = 56,
@@ -52,7 +44,7 @@ def render_map(analysis: Run, thumbs_dir: Path, out: Path, size: int = 4000, thu
 
     if labels:
         draw = ImageDraw.Draw(canvas)
-        font = _font(max(18, size // 120))
+        font = load_font(max(18, size // 120))
         summary = json.loads((p / "clusters.json").read_text(encoding="utf-8"))
         for entry in summary:
             members = clusters == entry["cluster"]

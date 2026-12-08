@@ -16,7 +16,7 @@ explication du modèle : un regard compare des formes, pas des sujets ni des int
 
 from __future__ import annotations
 
-import os
+import contextlib
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +24,7 @@ import numpy as np
 from ..features.extract import OK
 from ..features.regions import DEFAULT_GRIDS
 from ..index.regions import cell_boxes, square_to_image
+from ..runs import atomic_save_npy
 
 GRID = 4
 CELL_MEANS_FILE = "cell_means_4x4.npy"
@@ -87,18 +88,11 @@ def load_or_compute_cell_means(
             arr = np.load(cache)
             if arr.shape == expected and np.isfinite(arr).all():
                 return np.asarray(arr, dtype=np.float32)
-        except Exception:
+        except (OSError, ValueError):
             pass
     means = compute_cell_means(regions_path, status_path, grids=grids)
-    tmp = cache.with_suffix(f".tmp.{os.getpid()}.npy")
-    try:
-        np.save(tmp, means)
-        os.replace(tmp, cache)
-    except OSError:
-        try:
-            tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
+    with contextlib.suppress(OSError):
+        atomic_save_npy(cache, means)
     return means
 
 

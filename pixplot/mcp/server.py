@@ -13,8 +13,9 @@ from __future__ import annotations
 import io
 
 import numpy as np
-from PIL import Image as PILImage, ImageDraw, ImageFont
+from PIL import Image as PILImage, ImageDraw
 
+from .. import __version__
 from ..analysis import connoisseur, critique
 from ..api.data import AtlasData
 from ..api.search import SearchEngines, SearchUnavailable
@@ -22,6 +23,7 @@ from ..catalog.ingest import thumb_path
 from ..config import Settings
 from ..export import selection as sel
 from ..export.pack import build_pack
+from ..imageio import load_font
 from ..runs import Run
 
 INSTRUCTIONS = """Tu as accès à PixPlot v2, un corpus d'œuvres d'art analysé par des modèles de vision
@@ -80,18 +82,6 @@ def _jpeg(im: PILImage.Image, quality: int = 85) -> bytes:
     buf = io.BytesIO()
     im.convert("RGB").save(buf, "JPEG", quality=quality)
     return buf.getvalue()
-
-
-def _font(size: int):
-    for name in ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf"):
-        try:
-            return ImageFont.truetype(name, size)
-        except OSError:
-            continue
-    return ImageFont.load_default()
-
-
-from .. import __version__
 
 
 def create_server(data: AtlasData, engines: SearchEngines | None = None):
@@ -243,7 +233,7 @@ def create_server(data: AtlasData, engines: SearchEngines | None = None):
         cell, pad, head = 300, 8, 30
         rows_n = (len(ids) + cols - 1) // cols
         sheet = PILImage.new("RGB", (cols * cell, rows_n * (cell + head)), (20, 20, 20))
-        draw, font = ImageDraw.Draw(sheet), _font(18)
+        draw, font = ImageDraw.Draw(sheet), load_font(18)
         for n, i in enumerate(ids):
             im = open_artwork_image(i, max_side=cell)
             im.thumbnail((cell - 2 * pad, cell - 2 * pad))
@@ -290,7 +280,7 @@ def create_server(data: AtlasData, engines: SearchEngines | None = None):
         )
         cell, pad, head = 480, 10, 30
         sheet = PILImage.new("RGB", (2 * cell, cell + head), (20, 20, 20))
-        draw, font = ImageDraw.Draw(sheet), _font(18)
+        draw, font = ImageDraw.Draw(sheet), load_font(18)
         for n, (i, key) in enumerate(((a, "box_a"), (b, "box_b"))):
             im = open_artwork_image(i, max_side=cell)
             im.thumbnail((cell - 2 * pad, cell - 2 * pad))

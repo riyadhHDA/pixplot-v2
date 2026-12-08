@@ -97,12 +97,12 @@ def test_pairs_and_review_log_concurrent_atomic(tmp_path: Path):
 def test_atomic_save_npy_helpers(tmp_path: Path):
     arr_ordre = np.array([[0.5, 0.2], [0.9, 0.1]], dtype=np.float32)
     p_ordre = tmp_path / "ordre.npy"
-    order._atomic_save_npy(p_ordre, arr_ordre)
+    order.atomic_save_npy(p_ordre, arr_ordre)
     assert np.array_equal(np.load(p_ordre), arr_ordre)
 
     arr_done = np.array([True, False, True], dtype=bool)
     p_done = tmp_path / "done.npy"
-    textzones._atomic_save_npy(p_done, arr_done)
+    textzones.atomic_save_npy(p_done, arr_done)
     assert np.array_equal(np.load(p_done), arr_done)
     assert not list(tmp_path.glob("*.tmp"))
 
