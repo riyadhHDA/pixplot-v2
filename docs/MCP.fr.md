@@ -94,8 +94,8 @@ script `scripts/nouvelle-tache.ps1 … -Agent gemini` l'écrit dans chaque copie
 {
   "mcpServers": {
     "pixplot": {
-      "command": "C:\chemin\vers\pixplot-v2\.venv\Scripts\pixplot.exe",
-      "args": ["--data", "C:\chemin\vers\pixplot-v2\data\wikiart81k", "mcp"]
+      "command": "C:\\chemin\\vers\\pixplot-v2\\.venv\\Scripts\\pixplot.exe",
+      "args": ["--data", "C:\\chemin\\vers\\pixplot-v2\\data\\wikiart81k", "mcp"]
     }
   }
 }
@@ -110,9 +110,13 @@ reçoit sa réponse. Antigravity y est lancé **en lecture seule** (mode `plan`,
 automatique) : il ne peut rien modifier. Dans `.mcp.json` (Claude Code) :
 
 ```json
-"antigravity": {
-  "command": "C:\chemin\vers\pixplot-v2\.venv\Scripts\pixplot.exe",
-  "args": ["antigravity-mcp"]
+{
+  "mcpServers": {
+    "antigravity": {
+      "command": "C:\\chemin\\vers\\pixplot-v2\\.venv\\Scripts\\pixplot.exe",
+      "args": ["antigravity-mcp"]
+    }
+  }
 }
 ```
 

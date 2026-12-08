@@ -121,7 +121,7 @@ async function showReviewCard(seq = rv.seq) {
     rv.busy = true;
     try {
       if (!await loadReviewQueue(seq)) return;
-    } catch (err) { /* garde l'écran de fin */ }
+    } catch { /* garde l'écran de fin */ }
     if (seq !== rv.seq) return;
     rv.busy = false;
     if (!rv.queue.length) {

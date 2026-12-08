@@ -4,7 +4,7 @@
 Ce fichier remplace la mémoire propre à chaque assistant : il doit suffire à reprendre le travail
 avec n'importe quel modèle.
 
-*Dernière mise à jour : 25/11/2026 (0.24.0 publiée ; phrases ArtEmis + recherche FTS5 commitées, non poussées).*
+*Dernière mise à jour : 08/12/2026 (0.25.0 publiée : phrases ArtEmis, affiner les voisines (Rocchio), audit avant la 1.0 traité).*
 
 > **Relais (25/11/2026)** : **Gemini 4 Neon est l'intégrateur** sur `main` (dossier `Pixplot V2`).
 > Aucune copie de travail en cours (`pixplot-oculometrie` et branche `gemini/oculometrie` supprimées).
@@ -15,6 +15,7 @@ avec n'importe quel modèle.
 
 ## Version publiée
 
+**0.25.0** (08/12/2026) : phrases des spectateurs d'ArtEmis (fiche, recherche, `get_artwork`) ; affiner les voisines par « + » / « − » (Rocchio, § 51 : gain modeste, net seulement pour « sujet » sur les paires relues) ; audit avant la 1.0 traité (P0 à P3 : sécurité, écritures atomiques, Atlas, WCAG 2.2, docs et formats) ; nettoyage du code Python ; règles de veille bibliographique (AGENTS.md).
 **0.24.0** (25/11/2026) : notions floues (§ 49, cohérence des notions apprises, panneau « Notions » et `explore_notions`) ; oculométrie AVAtt (`pixplot oculometrie`, § 50, étendu aux 282 peintures avec `--encode-missing` : « Pourquoi ? » NSS +0,31 contre hasard 0 et biais central +0,53 ; `search_zones` sur titres +0,25 devant le biais central +0,14).
 **0.23.0** (25/11/2026) : datation estimée (`pixplot dater`, § 45) et vue chronologique ; banc « influence » d'après Wikidata (`pixplot influence`, § 48) ; axe de Wölfflin (§ 43) ; tuiles (§ 44) ; `pixplot sauvegarde` ; site redessiné (planches animées de vraies réponses) ; Depth Pro 2, OpenVisionBanana et motifs ordinaux mesurés, non retenus (§§ 46–47). Détail dans « En cours », « Après la 0.22.0 » (publié).
 **0.22.0** (24/11/2026) : regard « posture » en essai dans l'Atlas et le MCP (§ 41), notions du regard « forme » nommées à travers SigLIP 2 (§ 42), « Pourquoi ? » qui dit quand moins de 4 zones se répondent (§ 40, complément), référence des commandes, site à jour. Détail dans « En cours » plus bas (« Après la 0.21.0 », publié).
@@ -349,12 +350,83 @@ corrigé ; 63 tests passent, Atlas vérifié.
   la copie versionnée `bench/wikiart81k_pairs.csv` n'a que 105 lignes et date du 16/11), le carnet
   `notebook.sqlite`, les noms de groupes relus. Proposé : une commande qui recopie ces fichiers dans
   `bench/` (versionné), plus une copie de `data/` sur un disque externe. Le reste se recalcule.
-  **Fait le 24/11/2026 (non publié)** : `pixplot sauvegarde` (`pixplot/backup.py`, `tests/test_backup.py`) ;
+  **Fait le 24/11/2026 (publié en 0.23.0)** : `pixplot sauvegarde` (`pixplot/backup.py`, `tests/test_backup.py`) ;
   `bench/wikiart81k_pairs_travail.csv` écrit (1 296 lignes). Les noms de groupes relus sont déjà dans
   `bench/wikiart81k_iconclass_review.csv`. **Reste à l'utilisateur** : dire si le carnet peut être versionné
-  (`--carnet`, dépôt public) et brancher un disque externe pour `pixplot --data data/wikiart81k sauvegarde
-  --vers <disque>\pixplot-sauvegarde` (un seul disque, C:, le 24/11/2026). Relancer la commande après
-  chaque séance de relecture.
+  (`--carnet`, dépôt public) et mettre `data/` à l'abri hors du disque `C:` — soit sur un disque externe
+  (`pixplot --data data/wikiart81k sauvegarde --vers <disque>\pixplot-sauvegarde`), soit via **Google Workspace
+  CLI (`gws`, `github.com/googleworkspace/cli`)** sur l'espace Google Drive inclus dans l'abonnement Google AI
+  (**dossier strictement privé, jamais partagé**, en raison des corpus sous droits / non commerciaux dans `data/`).
+  Relancer la sauvegarde après chaque séance de relecture.
+
+- **Audit complet avant la 1.0 (25/11/2026, `/swarm` 4 volets en lecture seule)** : réalisé sur `pixplot/`, `web/`,
+  docs/site et tests/formats (aucun fichier modifié en attente d'accord). Priorités relevées :
+  - **P0, corrigé par Claude le 08/12/2026 (non commité)** : `fmt` non défini dans `runArtemisSearch`
+    (`web/atlas-recherche.js:97`, la recherche ArtEmis échouait ; vérifié dans l'Atlas 81k : « lonely » →
+    2 366 phrases, 0 erreur) ; tableau des modèles de `docs/INSTALL_GPU.fr.md` complété (5 lignes comme en anglais).
+    165 tests passent.
+  - **P1, corrigé par Neon, relu et intégré par Claude le 08/12/2026** (`ac6a66c`, avance rapide de `main`, non
+    poussé ; `handoff/gemini-audit-p1.md`, `tests/test_audit_p1.py`, 174 tests). Vérifié dans l'Atlas 81k : `Origin: null`
+    refusé (403), `{space}` invalide 400 / inconnu 404, regards et cartes connus 200, 0 erreur console. « excitement »
+    s'affiche désormais « excitation » partout (« enthousiasme » reste accepté en recherche). Détail de l'audit :
+  - **P1 (sécurité & intégrité)** : CSRF `Origin: null` (`pixplot/api/app.py`), traversée Windows sur `{space}`
+    (`/api/communities/{space}`, `/api/layout/{space}`), écritures non atomiques / sans verrou (`pairs.csv`,
+    `review_log.csv`, `done.npy`, `ordre.npy`), `list_runs` fragile sur un `manifest.json` corrompu, cas limites
+    petits corpus / EXIF / MCP vignettes absentes, divergence `"excitement"` (`wikiart_names.py` vs `artemis.py`).
+  - **P2 (Atlas web)** : compteur `state.measuresSeq` partagé (`#fiche-measures` / `#fiche-artemis`), courses
+    dans `openCompare` et `atlas-revue.js`, scan $O(N)$ au survol en vue Tuiles, `onerror` manquant sur les
+    workers HD, accessibilité WCAG 2.2 (modales `aria-modal`/piège de focus, éléments cliquables clavier,
+    contrastes, `prefers-reduced-motion`).
+  - **P3 (docs, formats, tests 1.0)** : JSON Antigravity invalides dans `docs/MCP*.md`, frise/guide du site
+    datés, chiffres `README`/`ARCHITECTURE` § 3.⑤, option fantôme `pairs list --status`, fichiers non documentés
+    dans `docs/FORMATS*.md` et couverture `tests/test_formats.py` + commandes récentes.
+
+- **Compétences externes installées le 08/12/2026** (demande de l'utilisateur, lues avant installation) dans
+  `.claude/skills/` (Claude, non versionné) et `.agents/skills/` (Gemini / Antigravity, **non commité**) : `deslop`,
+  `thermo-nuclear-code-quality-review`, `create-verification-skill` (cursor/plugins, pas de fichier de licence),
+  `migrate-oxlint-config` (Cloudflare, Apache 2.0), `improve-codebase-architecture`, `grill-me` (Matt Pocock, MIT),
+  `impeccable` (Apache 2.0 ; son moteur se télécharge au premier usage, vérifié par somme de contrôle ; ne pas activer
+  ses *hooks* sans accord), toutes celles de jakubkrehel/skills et emilkowalski/skills (MIT) sauf Expo, mobile et
+  Swift. **À décider** : versionner ou non `.agents/skills/` (dépôt public, licences à citer).
+- **Veille de Mistral (08/12/2026)** : `handoff/mistral-veille-2026-12.md` (7 références contrôlées par Claude,
+  toutes justes). Erreurs passées corrigées dans `PROPOSITIONS-MISTRAL*.md` (fruit-SALAD synthétique, APOLO sur
+  demande, SAM 3 non commercial) ; règles dans AGENTS.md § « Veille bibliographique ». Serveur MCP `arxiv`
+  (`arxiv-mcp-server` 0.8.2, Apache 2.0, installé avec `uv tool`) ajouté à Mistral Vibe (`~/.vibe/config.toml`,
+  copie `config.toml.bak-20261208`). **À décider** : piste 1 (EmbeddingGemma 2 / OpenEmbed contre SigLIP 2, ~1 h GPU).
+- **Déslopification (08/12/2026)** : `web/` relu par Claude avec oxlint (aucune déclaration inutilisée entre les
+  scripts ; `== null` voulus ; 2 paramètres `catch` inutiles retirés) ; `pixplot/` par Neon, relu et intégré par
+  Claude (avance rapide jusqu'à `5f00c4b`, non poussé ; `handoff/gemini-deslop-python.md`) : −95 lignes nettes,
+  `atomic_save_npy` (runs.py), `load_font` (imageio.py), `Encoder.runtime_stats()` partagé, `except Exception`
+  resserrés ; 174 tests, Atlas vérifié par Neon. Découpage de `cli.py` / `gaze.py` proposé, non fait.
+- **P2 de l'audit (Atlas), par Neon, relu et intégré par Claude le 08/12/2026** (avance rapide jusqu'à `ae2f5cc`,
+  non poussé ; `handoff/gemini-audit-p2.md`) : compteurs séparés mesures / ArtEmis / comparateur / relecture
+  (réponses périmées jetées) ; survol des tuiles par grille 128 × 128 (2 000 appels : 52 ms → 1,3 ms, résultats
+  identiques ; recalculée à chaque changement de disposition via `posVersion`) ; workers HD qui libèrent leurs lots en
+  cas d'erreur ; WCAG 2.2 : modales `aria-modal` avec fond inerte, focus piégé et rendu, Échap, groupes et vignettes
+  au clavier, `prefers-reduced-motion`, un contraste 2,5:1 → 4,8:1. Vérifié par Claude dans l'Atlas 81k (fiche,
+  ArtEmis, relecture R, aide, Échap, 0 erreur) ; 174 tests.
+- **Mistral, 08/12/2026, relu par Claude (non commité)** : boîte à idées `PROPOSITIONS-MISTRAL*.md` complétée avec la
+  veille de décembre (21 papiers, vérifiés avec le MCP `arxiv` ; 7 contrôlés en plus par Claude sur l'API arXiv, tous
+  justes) ; blocs JSON de `docs/MCP*.md` corrigés (barres obliques inverses doublées, fragment `antigravity` devenu
+  un objet complet ; les 5 blocs de chaque fichier se lisent). 174 tests.
+- **P3 de l'audit (docs, formats, tests), par Neon, relu et intégré par Claude le 08/12/2026** (avance rapide jusqu'à
+  `ae8ba20`, non poussé ; `handoff/gemini-audit-p3.md`) : `pairs list --status` filtre vraiment (essayé : 8 rejetées) ;
+  README 5 584 étiquettes à vérifier (1 206 + 2 771 + 1 607), ARCHITECTURE § 3.⑤ 20 outils MCP ; site : étape 0.23–0.24
+  de la frise, « a golden halo… » à la place d'« une auréole » ; FORMATS : oculométrie, `cell_means_4x4.npy`,
+  `sprites/`, `maps/`, etc. ; `test_formats` + `test_commands_doc` étendus. 184 tests. **L'audit avant la 1.0 est
+  entièrement traité** (P0 à P3).
+- **Rocchio, par Neon, relu et intégré par Claude le 08/12/2026** (avance rapide jusqu'à `81f0e11`, non poussé ;
+  ARCHITECTURE § 51, `handoff/gemini-rocchio.md`, `pixplot pairs rocchio`, `POST /api/refine`, boutons « + » / « − » /
+  « Affiner » dans la fiche). Gain réel mais modeste (centile +2 à +3 points) ; sur les paires relues à la main, seul le
+  regard « sujet » est significatif (+0,024 [+0,012 ; +0,037]) ; la simulation juge par les métadonnées, donc en partie
+  circulaire sur les paires « métadonnées ». **Bogue corrigé par Claude (non commité)** : la liste affinée s'affichait vide
+  (`sendJSON` sans `.json()`, `web/atlas-panneaux.js`) ; vérifié dans l'Atlas 81k (rejetée retirée, Titien remontés,
+  Réinitialiser, 0 erreur). 190 tests.
+- **Contrôle des références par Mistral (08/12/2026)** : `handoff/mistral-controle-references.md`, 9 identifiants, tous
+  justes ; seul écart, ARCHITECTURE § 50 attribuait à l'article AVAtt nos chiffres après retrait d'un doublon (282 / 121 002
+  au lieu de 283 / 121 426) : phrase précisée en FR et EN par Claude (non commité).
+- **CHANGELOG « Non publié » (FR + EN)** rédigé par Mistral, relu par Claude (chiffres vérifiés dans les comptes rendus),
+  ligne P3 ajoutée par Claude : publié en 0.25.0 le 08/12/2026.
 
 - **Profil GitHub** : la page de présentation (dépôt `riyadhHDA/riyadhHDA`) est en ligne ; le nom, la
   bio, le lien et les dépôts épinglés sont à régler par l'utilisateur (le jeton `gh` n'a pas le droit
@@ -367,17 +439,11 @@ corrigé ; 63 tests passent, Atlas vérifié.
   clics pour voir net ; Kim et al., 2017 ; aucun matériel, une page web branchée sur PixPlot), **WebGazer.js**
   (webcam, libre, précision grossière mais suffisante pour des cases 4 × 4), ou un oculomètre prêté par un
   laboratoire de psychologie de l'université (les modèles grand public interdisent souvent l'usage de recherche
-  sans licence « pro »). Consentement écrit et avis d'un comité d'éthique à prévoir. Attendre d'abord le compte
-  rendu de Neon sur AVAtt. Prolongement évoqué le 25/11/2026 : enregistrer aussi la **réaction dite à voix haute**
-  (protocole *think-aloud*, transcription locale, textes rattachés aux œuvres et comparables à ArtEmis), voire
-  le visage ou la physiologie (cf. projet eMotion, Tröndle et Tschacher, Saint-Gall, à vérifier) ; voix et
-  visage sont des données biométriques (RGPD) : consentement explicite, jamais dans le dépôt.
-
-
-- **Phrases des spectateurs d'ArtEmis** (idée du 19/11/2026, « plus tard » selon l'utilisateur) : les
-  afficher dans la fiche de l'œuvre et pouvoir chercher dedans (~2 h). Aujourd'hui seules l'émotion
-  dominante et 3 phrases par œuvre sont gardées (`<données>/artemis.json`) ; le fichier complet est
-  dans `data/sources/artemis/` (usage non commercial, local).
+  sans licence « pro »). Consentement écrit et avis d'un comité d'éthique à prévoir. Prolongement évoqué le
+  25/11/2026 : enregistrer aussi la **réaction dite à voix haute** (protocole *think-aloud*, transcription locale,
+  textes rattachés aux œuvres et comparables à ArtEmis), voire le visage ou la physiologie (cf. projet eMotion,
+  Tröndle et Tschacher, Saint-Gall, à vérifier) ; voix et visage sont des données biométriques (RGPD) :
+  consentement explicite, jamais dans le dépôt.
 - **Import Paris Musées** (premier corpus français, images CC0 seulement) : le site est revenu le
   18/11/2026, mais son `robots.txt` interdit explicitement les robots d'IA (`anthropic-ai`,
   `ClaudeBot`, `Google-Extended`, `CCBot`…) et ses pages de recherche aux robots : **ne pas parcourir
@@ -386,16 +452,22 @@ corrigé ; 63 tests passent, Atlas vérifié.
   champ des droits figure sur la notice (« CC0 Paris Musées / … »). Un premier essai avec
   Codex (18/11/2026) a été bloqué par son bac à sable (pas de réseau) ; sa copie de travail est
   supprimée. L'utilisateur a quitté ChatGPT le 19/11/2026 : assistants actuels, Claude et Gemini.
-- **Affichage de l'Atlas** : étape suivante possible, une pyramide de tuiles précalculées (comme les
-  cartes en ligne, `TileLayer` de deck.gl) pour la carte principale. Les mipmaps ont été essayés en
-  0.13.5 et retirés (erreurs WebGL).
-- **Location de GPU** : à proposer avant un calcul de plusieurs heures (WikiArt seulement : corpus
-  libre). Repère : l'index de zones SigLIP 2 a pris 6 h 21 en local (71 zones/s) ; une H100 aurait fait
-  le calcul en 30 à 45 min, mais le gain réel, envoi des images compris, est d'environ 2 à 3 h.
+- **GPU cloud / Google Colab CLI** : à proposer seulement avant un calcul de plusieurs heures et **uniquement sur
+  des corpus libres (WikiArt)** (jamais sur des images sous droits, règle 7 d'`AGENTS.md`). L'abonnement Google AI
+  inclut des unités de calcul utilisables en ligne de commande via **Google Colab CLI**
+  (`github.com/googlecolab/google-colab-cli`, GPU A100) : particulièrement pertinent pour des calculs lourds sur
+  vecteurs `.npy` déjà extraits (SAE plus gros, projections) ou des modèles CUDA-only (ex. SAM 3 si blocage ROCm).
+  *(Non retenus pour PixPlot v2 : crédits API GCP / Gemini Developer Program car le projet reste 100 % local sans
+  API cloud ; `gflow-cli` / Veo / Nano Banana car aucune image générée n'est utilisée.)* Repère : l'index de zones
+  SigLIP 2 a pris 6 h 21 en local (71 zones/s) ; une H100/A100 réduirait le calcul à ~30–45 min hors transfert.
   PE-Spatial B/16 sur 81k : environ 20 min en local (68 images/s).
 
 ## Repères utiles
 
+- **Ménage du disque (25/11/2026, accord de l'utilisateur)** : supprimés ~60 Go retéléchargeables : parquets
+  d'origine `corpus/raw` (huggan/wikiart, 32 Go ; les images extraites restent), images MMArt `train-*.parquet`
+  (24 Go ; `data.parquet` des descriptions gardé), vecteurs PE-Spatial (non retenu), cache pip. Refaire
+  `wikiart-noms` ou `full_pipeline.sh` demanderait de les retélécharger.
 - Atlas 81k : `pixplot --data data/wikiart81k serve --port 8766`.
 - Index de zones : `textzones_siglip2_so400m_20261117-155341` (1 614 320 zones, PCA 256, 818 Mo).
 - Banc d'essai composition : `pixplot composition` ; rapport dans

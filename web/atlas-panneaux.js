@@ -276,7 +276,7 @@ async function openCompare() {
   const pMatches = res.posture_matches || {};
   const head = spaces.map((s) => `<th title="${esc([s.about, s.card && `Entraîné sur : ${s.card.trained_on}`, ...((s.card || {}).biases || []).map((b) => `Biais : ${b}`)].filter(Boolean).join(" · "))}">${esc(SPACE_SHORT[s.key] || s.label)}${s.experimental ? " <small>essai</small>" : ""}</th>`).join("");
   let ref = { types: [], pairs: [] };
-  try { ref = await getJSON(`/api/pairs?ids=${res.ids.join(",")}`); } catch (_) { /* banc d'essai indisponible */ }
+  try { ref = await getJSON(`/api/pairs?ids=${res.ids.join(",")}`); } catch { /* banc d'essai indisponible */ }
   if (seq !== state.compareSeq) return;
   const typeLabel = Object.fromEntries(ref.types.map((t) => [t.key, t.label]));
   const annotations = (a, b) => ref.pairs.filter((p) =>
@@ -723,10 +723,10 @@ function renderFiche(d) {
       const seq = ++refineSeq;
       updateRefineBar(true);
       try {
-        const res = await sendJSON("/api/refine", {
+        const res = await (await sendJSON("/api/refine", {
           ids: [d.id], space: d.space,
           relevant: Array.from(refinePos), irrelevant: Array.from(refineNeg), k: 20,
-        });
+        })).json();
         if (seq !== refineSeq || state.selected !== d.id) return;
         refineRound += 1;
         currentNeighbors = res.neighbors || [];

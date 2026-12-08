@@ -2364,8 +2364,9 @@ al. jugent avec un modèle tiers (DINOv2), que nous n'avons pas gardé (son cach
 **Question** (Gemini 4 Neon, `docs/handoff/gemini-oculometrie.md`, `pixplot oculometrie`). Les zones du
 « Pourquoi ? » (§ 40) et celles de `search_zones` tombent-elles là où regardent de vraies personnes ?
 
-**Données.** AVAtt (Kerkouri et al., arXiv 2610.30481, 2026) : 282 peintures regardées librement (5,5 ou 15 s)
-par 152 volontaires, oculomètre Tobii, 121 002 fixations. Données oculométriques CC0, code MIT ; images (dont 25
+**Données.** AVAtt (Kerkouri et al., arXiv 2610.30481, 2026) : 283 peintures regardées librement (5,5 ou 15 s)
+par 152 volontaires, oculomètre Tobii, 121 426 fixations selon l'article ; une peinture y figure deux fois
+(`avatt_0219` = `avatt_0218`), d'où **282 peintures et 121 002 fixations** retenues ici. Données oculométriques CC0, code MIT ; images (dont 25
 sous droits) gardées en local dans `data/avatt/`. 108 peintures rattachées à WikiArt 81k par empreinte dHash
 (règle du § 34 : distance ≤ 8 bits, marge ≥ 4) ; les 174 absentes sont encodées en local avec les mêmes modèles
 (`--encode-missing`, cache hors git) pour évaluer les **282 peintures**.

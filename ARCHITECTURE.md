@@ -2230,8 +2230,9 @@ judge with a third-party model (DINOv2), which we did not keep (its cache was de
 **Question** (Gemini 4 Neon, `docs/handoff/gemini-oculometrie.md`, `pixplot oculometrie`). Do the "Why?" zones
 (§ 40) and `search_zones` fall where real people look?
 
-**Data.** AVAtt (Kerkouri et al., arXiv 2610.30481, 2026): 282 paintings viewed freely (5.5 or 15 s) by 152
-volunteers, Tobii eye tracker, 121,002 fixations. Eye-tracking data CC0, code MIT; images (25 in copyright) kept
+**Data.** AVAtt (Kerkouri et al., arXiv 2610.30481, 2026): 283 paintings viewed freely (5.5 or 15 s) by 152
+volunteers, Tobii eye tracker, 121,426 fixations according to the paper; one painting appears twice
+(`avatt_0219` = `avatt_0218`), hence **282 paintings and 121,002 fixations** kept here. Eye-tracking data CC0, code MIT; images (25 in copyright) kept
 locally in `data/avatt/`. 108 paintings matched to WikiArt 81k by dHash fingerprint (§ 34 rule: distance ≤ 8 bits,
 margin ≥ 4); the 174 missing ones are encoded locally with the same models (`--encode-missing`, cache outside git)
 to cover all **282 paintings**.

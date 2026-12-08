@@ -93,8 +93,8 @@ MCP configuration from `.agents/mcp_config.json` (local, not versioned; `scripts
 {
   "mcpServers": {
     "pixplot": {
-      "command": "C:\path\to\pixplot-v2\.venv\Scripts\pixplot.exe",
-      "args": ["--data", "C:\path\to\pixplot-v2\data\wikiart81k", "mcp"]
+      "command": "C:\\path\\to\\pixplot-v2\\.venv\\Scripts\\pixplot.exe",
+      "args": ["--data", "C:\\path\\to\\pixplot-v2\\data\\wikiart81k", "mcp"]
     }
   }
 }
@@ -109,9 +109,13 @@ Antigravity runs **read-only** (`plan` mode, no automatic approval): it cannot c
 `.mcp.json` (Claude Code):
 
 ```json
-"antigravity": {
-  "command": "C:\path\to\pixplot-v2\.venv\Scripts\pixplot.exe",
-  "args": ["antigravity-mcp"]
+{
+  "mcpServers": {
+    "antigravity": {
+      "command": "C:\\path\\to\\pixplot-v2\\.venv\\Scripts\\pixplot.exe",
+      "args": ["antigravity-mcp"]
+    }
+  }
 }
 ```
 

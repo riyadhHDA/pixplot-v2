@@ -151,3 +151,20 @@ Si tu travailles dans une copie de travail (il y a un fichier `.pixplot-tache` �
   les tests.
 - **Ne pas réinventer** : les décisions passées et leurs raisons sont dans ARCHITECTURE ; un modèle déjà
   évalué et écarté (TIPSv2, § 19) ne revient qu'avec une raison nouvelle.
+
+## Veille bibliographique (Mistral et tout assistant qui cite des articles)
+
+Erreurs déjà commises, à ne pas refaire : 3 identifiants arXiv sur 24 qui ne correspondaient pas à l'article
+cité (24/11/2026) ; un jeu de données synthétique (fruit-SALAD) présenté comme des jugements humains ; un jeu
+sur demande d'accès (APOLO) et des poids non commerciaux à accès sur demande (SAM 3) présentés comme libres.
+
+1. **Chercher avec l'outil, pas de mémoire** : serveur MCP `arxiv` (`search_papers`, `get_abstract`,
+   `read_paper`, `citation_graph`). Un identifiant ou un DOI n'est cité qu'après avoir ouvert sa page et
+   recopié titre, premiers auteurs et date ; sinon écrire « non vérifié ».
+2. **Lire ce que contient un jeu de données** (images réelles ou générées ? qui a annoté, et quoi ?) avant de
+   proposer un usage ; le dire en une phrase.
+3. **Licence et accès vérifiés à la source** (carte Hugging Face, dépôt, page de téléchargement) :
+   libre / formulaire / accès sur demande, commercial ou non. Ne jamais déduire la licence du nom de l'éditeur.
+4. Ne pas confondre un DOI (`10.xxxx/…`) et un identifiant arXiv (`AAMM.NNNNN`).
+5. Une correction se note dans le fichier où l'erreur a été écrite (`docs/PROPOSITIONS-MISTRAL*.md`,
+   FR et EN), avec sa date.

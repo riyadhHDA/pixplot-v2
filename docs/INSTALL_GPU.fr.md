@@ -65,8 +65,11 @@ PyTorch mentionne ROCm/HIP : si elle dit « non », c'est la version CPU qui a �
 
 | Modèle | Accès | Commande |
 |---|---|---|
+| **DINOv3** ViT-B/16 (principal, « forme ») | licence Meta, **validée à la main** | `--encoder dinov3_vitb16` (défaut) |
+| **DINOv3**, regard « touche » | mêmes poids | `--encoder dinov3_vitb16_texture` |
+| **SigLIP 2** So400m (« sujet », recherche par texte) | libre, Apache 2.0 | `--encoder siglip2_so400m` |
+| Regard couleur (CIELAB) | aucun modèle, pas de GPU | `--encoder color_lab` |
 | **DINOv2** ViT-B/14 (registres) | libre, Apache 2.0 | `--encoder dinov2_vitb14_reg` |
-| **DINOv3** ViT-B/16 (principal) | licence Meta, **validée à la main** | `--encoder dinov3_vitb16` (défaut) |
 
 Les poids se téléchargent tout seuls au premier `embed`, dans le cache Hugging Face
 (`%USERPROFILE%\.cache\huggingface`), jamais dans le dépôt.
