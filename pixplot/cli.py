@@ -1071,12 +1071,15 @@ def cmd_pairs(args) -> int:
     if args.action == "add":
         if len(args.ids) != 2 or not args.type:
             raise SystemExit("Usage : pixplot pairs add A B --type TYPE [--source …] [--note …]")
-        p = add_pair(path, Pair(args.ids[0], args.ids[1], args.type, "annotée", args.status,
+        status = args.status or "validée"
+        p = add_pair(path, Pair(args.ids[0], args.ids[1], args.type, "annotée", status,
                                 args.source or "", args.note or ""))
         print(f"Paire enregistrée : {p.a} ↔ {p.b} ({TYPES[p.type][0]}, {p.status}) → {path}")
         return 0
     if args.action == "list":
         pairs = load_pairs(path)
+        if args.status:
+            pairs = [p for p in pairs if p.status == args.status]
         counts: dict = {}
         for p in pairs:
             counts[(p.type, p.origin, p.status)] = counts.get((p.type, p.origin, p.status), 0) + 1
@@ -1919,7 +1922,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="pour ci : inclure les paires tirées des métadonnées")
     p.add_argument("ids", nargs="*", type=int, help="pour add : les deux numéros d'œuvre")
     p.add_argument("--type", help="type de ressemblance (voir `pixplot pairs types`)")
-    p.add_argument("--status", default="validée", choices=["validée", "proposée", "rejetée"])
+    p.add_argument("--status", default=None, choices=["validée", "proposée", "rejetée"],
+                   help="pour add (défaut : validée) ou list (filtrer par statut)")
     p.add_argument("--source", help="référence (ex. « Honour et Fleming, p. 670 »)")
     p.add_argument("--note")
     p.add_argument("--analysis", help="nom du run d'analyse (défaut : le dernier)")

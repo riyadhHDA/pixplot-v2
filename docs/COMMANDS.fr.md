@@ -91,7 +91,7 @@ pas une preuve : les bancs mesurent ce que chaque regard retrouve, pas ce qui es
 |---|---|---|
 | `pixplot bench` | compare des runs sur les étiquettes (artiste, style, genre) et les paires connues | `-k`, `--keys` |
 | `pixplot pairs types` | les types de ressemblance (même composition, filiation, même geste…) | — |
-| `pixplot pairs add` | ajoute une paire d'œuvres validée à la main | `--type`, `--source`, `--note` |
+| `pixplot pairs add` | ajoute une paire d'œuvres validée à la main | `--type`, `--status`, `--source`, `--note` |
 | `pixplot pairs list` | les paires enregistrées | `--status` |
 | `pixplot pairs generate` | propose des paires à relire, par type | `-n`, `--seed` |
 | `pixplot pairs bench` | quel regard retrouve quelle ressemblance, sur les paires validées | `--spaces`, `--proposed` |

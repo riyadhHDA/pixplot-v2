@@ -90,7 +90,7 @@ proof: the benchmarks measure what each regard finds, not what is true.
 |---|---|---|
 | `pixplot bench` | compares runs on labels (artist, style, genre) and known pairs | `-k`, `--keys` |
 | `pixplot pairs types` | the kinds of resemblance (same composition, filiation, same gesture…) | — |
-| `pixplot pairs add` | adds a pair of works validated by hand | `--type`, `--source`, `--note` |
+| `pixplot pairs add` | adds a pair of works validated by hand | `--type`, `--status`, `--source`, `--note` |
 | `pixplot pairs list` | the recorded pairs | `--status` |
 | `pixplot pairs generate` | proposes pairs to review, by type | `-n`, `--seed` |
 | `pixplot pairs bench` | which regard finds which resemblance, on the validated pairs | `--spaces`, `--proposed` |
