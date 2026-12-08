@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import re
 import sqlite3
 from collections import Counter
@@ -21,16 +22,20 @@ ARTEMIS_DB = "artemis.sqlite"
 ARTEMIS_JSON = "artemis.json"
 SOURCE_LABEL = "ArtEmis (Achlioptas et al., 2021, recherche non commerciale)"
 
+# Source unique des traductions françaises d'ArtEmis (importée aussi par wikiart_names.py).
 EMOTIONS_FR: dict[str, str] = {
     "amusement": "amusement",
     "awe": "émerveillement",
     "contentment": "contentement",
-    "excitement": "enthousiasme",
+    "excitement": "excitation",
     "anger": "colère",
     "disgust": "dégoût",
     "fear": "peur",
     "sadness": "tristesse",
     "something else": "autre chose",
+}
+_EMOTION_ALIASES_FR: dict[str, str] = {
+    "enthousiasme": "excitement",
 }
 
 _TOKEN_RE = re.compile(r'"[^"]+"|[A-Za-z0-9_]+(?:\*)?')
@@ -118,9 +123,7 @@ def build_artemis_db(conn: sqlite3.Connection, csv_path: Path, db_path: Path) ->
     finally:
         c.close()
 
-    if db_path.exists():
-        db_path.unlink()
-    tmp_path.rename(db_path)
+    os.replace(tmp_path, db_path)
     return {"artworks": len(seen_artworks), "utterances": n_rows, "db_path": str(db_path)}
 
 
@@ -214,11 +217,12 @@ class ArtEmisStore:
         if not fts:
             return {"query": query, "emotion": emotion, "total_matches": 0, "results": []}
 
-        # Accepte un nom d'émotion en anglais ou en français
+        # Accepte un nom d'émotion en anglais ou en français (y compris alias)
         emo_filter = None
         if emotion:
             low = emotion.strip().lower()
             rev = {v.lower(): k for k, v in EMOTIONS_FR.items()}
+            rev.update(_EMOTION_ALIASES_FR)
             emo_filter = rev.get(low, low)
 
         conn = self._connect()

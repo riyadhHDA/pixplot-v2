@@ -202,9 +202,8 @@ def import_mmart(conn, matches: list[dict], text_parquet: Path) -> dict:
 
 
 # ------------------------------------------------------------------ ArtEmis
-EMOTIONS_FR = {"amusement": "amusement", "awe": "émerveillement", "contentment": "contentement",
-               "excitement": "excitation", "anger": "colère", "disgust": "dégoût", "fear": "peur",
-               "sadness": "tristesse", "something else": "autre chose"}
+from .artemis import EMOTIONS_FR
+
 SOURCE_ARTEMIS = "ArtEmis (Achlioptas et al. 2021, recherche non commerciale), émotion la plus citée"
 
 

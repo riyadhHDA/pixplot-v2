@@ -12,6 +12,7 @@ NaN pour une œuvre absente de l'espace.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -21,6 +22,7 @@ from .layout import SEED, layout_umap, load_valid, normalize_coords, reduce_pca
 
 MAPS_DIR = "maps"
 LOCALMAP_KEY = "forme_localmap"
+_SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 def compute_space_maps(analysis, settings, spaces: list[str] | None = None, force: bool = False,
@@ -111,6 +113,8 @@ def compute_localmap(analysis, settings, n_neighbors: int = 10, force: bool = Fa
 
 
 def load_space_map(analysis, key: str) -> np.ndarray | None:
+    if not _SAFE_NAME_RE.fullmatch(key):
+        return None
     path = Path(analysis.path) / MAPS_DIR / f"{key}.npy"
     return np.load(path) if path.exists() else None
 

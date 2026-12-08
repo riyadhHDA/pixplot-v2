@@ -13,6 +13,7 @@ import json
 import os
 import platform
 import sys
+import warnings
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -121,7 +122,20 @@ def list_runs(
     base = _stage_dir(stage, runs_dir)
     if not base.exists():
         return []
-    runs = [Run.load(p) for p in base.iterdir() if (p / MANIFEST).exists()]
+    runs: list[Run] = []
+    for p in base.iterdir():
+        if not (p.is_dir() and (p / MANIFEST).exists()):
+            continue
+        try:
+            run = Run.load(p)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            warnings.warn(f"Run ignoré (manifest.json illisible) : {p} ({exc})", RuntimeWarning, stacklevel=2)
+            continue
+        m = run.manifest
+        if not isinstance(m, dict) or not all(isinstance(m.get(k), str) for k in ("name", "status", "created")):
+            warnings.warn(f"Run ignoré (manifest.json incomplet) : {p}", RuntimeWarning, stacklevel=2)
+            continue
+        runs.append(run)
     runs = [
         r for r in runs
         if (name is None or r.manifest["name"] == name)

@@ -25,11 +25,17 @@ hasard dans le même style ne seront presque jamais voisines directes.
 from __future__ import annotations
 
 import csv
+import os
+import tempfile
+import threading
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+
+# Verrou local pour sérialiser lecture-modification-écriture sur pairs.csv (requêtes API concurrentes).
+_LOCK = threading.RLock()
 
 # clé → (libellé, regard attendu, question posée)
 TYPES: dict[str, tuple[str, str | None, str]] = {
@@ -78,21 +84,37 @@ def pairs_path(settings) -> Path:
 
 
 def load_pairs(path: Path) -> list[Pair]:
-    if not path.exists():
-        return []
-    with open(path, encoding="utf-8", newline="") as f:
-        return [Pair(int(r["a"]), int(r["b"]), r["type"], r.get("origin") or "annotée",
-                     r.get("status") or "validée", r.get("source") or "", r.get("note") or "")
-                for r in csv.DictReader(f)]
+    with _LOCK:
+        if not path.exists():
+            return []
+        with open(path, encoding="utf-8", newline="") as f:
+            return [Pair(int(r["a"]), int(r["b"]), r["type"], r.get("origin") or "annotée",
+                         r.get("status") or "validée", r.get("source") or "", r.get("note") or "")
+                    for r in csv.DictReader(f)]
 
 
 def save_pairs(path: Path, pairs: list[Pair]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=FIELDS)
-        w.writeheader()
-        for p in pairs:
-            w.writerow({k: getattr(p, k) for k in FIELDS})
+    """Écriture atomique de ``pairs.csv`` (fichier temporaire dans le même dossier puis ``os.replace``)."""
+    with _LOCK:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                "w", encoding="utf-8", newline="", dir=path.parent,
+                prefix=f".{path.name}.", suffix=".tmp", delete=False,
+            ) as f:
+                tmp_path = Path(f.name)
+                w = csv.DictWriter(f, fieldnames=FIELDS)
+                w.writeheader()
+                for p in pairs:
+                    w.writerow({k: getattr(p, k) for k in FIELDS})
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_path, path)
+            tmp_path = None
+        finally:
+            if tmp_path is not None and tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
 
 
 def _key(a: int, b: int, t: str) -> tuple:
@@ -107,9 +129,10 @@ def add_pair(path: Path, pair: Pair) -> Pair:
         raise ValueError(f"Statut inconnu : {pair.status} ({', '.join(STATUSES)})")
     if pair.a == pair.b:
         raise ValueError("Une paire relie deux œuvres différentes")
-    pairs = [p for p in load_pairs(path) if _key(p.a, p.b, p.type) != _key(pair.a, pair.b, pair.type)]
-    pairs.append(pair)
-    save_pairs(path, pairs)
+    with _LOCK:
+        pairs = [p for p in load_pairs(path) if _key(p.a, p.b, p.type) != _key(pair.a, pair.b, pair.type)]
+        pairs.append(pair)
+        save_pairs(path, pairs)
     return pair
 
 
@@ -308,9 +331,10 @@ def load_space_matrix(spaces_obj, key: str, ids: list[int]) -> tuple[np.ndarray,
 
 
 def remove_pair(path: Path, a: int, b: int, type: str) -> bool:
-    pairs = load_pairs(path)
-    keep = [p for p in pairs if _key(p.a, p.b, p.type) != _key(a, b, type)]
-    if len(keep) == len(pairs):
-        return False
-    save_pairs(path, keep)
-    return True
+    with _LOCK:
+        pairs = load_pairs(path)
+        keep = [p for p in pairs if _key(p.a, p.b, p.type) != _key(a, b, type)]
+        if len(keep) == len(pairs):
+            return False
+        save_pairs(path, keep)
+        return True

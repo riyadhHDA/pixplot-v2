@@ -21,6 +21,7 @@ le regroupement des paires du banc d'essai, pour les deux méthodes.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,6 +29,7 @@ import numpy as np
 
 COMMUNITIES_DIR = "communities"
 MIN_SIZE = 5          # en dessous, une communauté est rattachée à sa voisine la plus liée
+_SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 # ------------------------------------------------------------------ graphe
@@ -208,6 +210,8 @@ def save(analysis, c: Communities) -> Path:
 
 
 def load(analysis, space: str) -> dict | None:
+    if not _SAFE_NAME_RE.fullmatch(space):
+        return None
     p = Path(analysis.path) / COMMUNITIES_DIR / f"{space}.npz"
     if not p.exists():
         return None

@@ -61,7 +61,9 @@ def cluster_emeans(X: np.ndarray, k: int, epochs: float = 5, seed: int = SEED) -
 def reduce_pca(X: np.ndarray, dims: int = 64) -> np.ndarray:
     from sklearn.decomposition import PCA
 
-    dims = min(dims, X.shape[1], len(X) - 1)
+    if len(X) < 2:
+        return np.ascontiguousarray(X[:, :max(1, min(dims, X.shape[1]))], dtype=np.float32)
+    dims = max(1, min(dims, X.shape[1], len(X) - 1))
     return PCA(n_components=dims, random_state=SEED).fit_transform(X).astype(np.float32)
 
 
@@ -77,6 +79,9 @@ def run_umap(Z: np.ndarray, n_components: int = 2, n_neighbors: int = 15, min_di
         # pour que la même analyse redonne la même carte (reproductibilité).
         kwargs["compatibility_layout"] = True
     n_neighbors = max(2, min(n_neighbors, len(Z) - 1))   # petit corpus : UMAP exige moins de voisines que d'œuvres
+    if len(Z) > 3:
+        # L'initialisation spectrale d'UMAP demande strictement plus de points que de dimensions.
+        n_components = max(2, min(n_components, len(Z) - 2))
     reducer = umap.UMAP(n_neighbors=n_neighbors, min_dist=min_dist, metric="euclidean",
                         random_state=SEED, n_components=n_components, **kwargs)
     if len(Z) <= fit_sample:
@@ -174,7 +179,7 @@ def analyze(
     ids, X = load_valid(features)
     if len(ids) < 10:
         raise RuntimeError("Il faut au moins 10 œuvres pour une analyse.")
-    k = n_clusters or default_cluster_count(len(ids))
+    k = max(1, min(n_clusters or default_cluster_count(len(ids)), len(ids)))
     params = {"clusters": k, "cluster_method": "e-means (sphérique)", "hdbscan": use_hdbscan,
               "neighbors": n_neighbors, "pca_dims": pca_dims, "umap_neighbors": umap_neighbors,
               "umap_min_dist": umap_min_dist, "seed": SEED}

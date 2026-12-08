@@ -59,5 +59,11 @@ def open_image(path: str | Path, target: int | None = None) -> Image.Image:
     with Image.open(path) as im:
         if target:
             im.draft("RGB", (target, target))
-        im = ImageOps.exif_transpose(im)  # renvoie une copie chargée
+        try:
+            im = ImageOps.exif_transpose(im)  # renvoie une copie chargée si EXIF valide
+        except Exception:  # bloc EXIF corrompu : ignorer l'orientation plutôt que faire échouer l'image
+            im.load()
+            im = im.copy()
+        else:
+            im.load()
     return to_rgb(im)

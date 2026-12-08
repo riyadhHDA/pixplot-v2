@@ -15,10 +15,16 @@ jamais effacé sans trace : le journal garde la date de chaque décision.
 from __future__ import annotations
 
 import csv
+import os
+import tempfile
+import threading
 import time
 from pathlib import Path
 
 from . import disagreements, pairbench
+
+# Verrou local pour sérialiser les écritures sur review_log.csv (relecture rapide concurrente).
+_LOCK = threading.RLock()
 
 LOG_FILE = "review_log.csv"
 LOG_FIELDS = ["a", "b", "decision", "origin", "time"]
@@ -37,34 +43,52 @@ def _pair_key(a: int, b: int) -> tuple[int, int]:
 
 
 def load_log(path: Path) -> list[dict]:
-    if not path.exists():
-        return []
-    with open(path, encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
+    with _LOCK:
+        if not path.exists():
+            return []
+        with open(path, encoding="utf-8", newline="") as f:
+            return list(csv.DictReader(f))
+
+
+def _write_log(path: Path, rows: list[dict]) -> None:
+    """Écriture atomique de ``review_log.csv`` (fichier temporaire puis ``os.replace``)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", newline="", dir=path.parent,
+            prefix=f".{path.name}.", suffix=".tmp", delete=False,
+        ) as f:
+            tmp_path = Path(f.name)
+            w = csv.DictWriter(f, fieldnames=LOG_FIELDS)
+            w.writeheader()
+            w.writerows(rows)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+        tmp_path = None
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
 
 
 def log_decision(path: Path, a: int, b: int, decision: str, origin: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    new = not path.exists()
-    with open(path, "a", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=LOG_FIELDS)
-        if new:
-            w.writeheader()
-        w.writerow({"a": a, "b": b, "decision": decision, "origin": origin,
-                    "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+    with _LOCK:
+        rows = load_log(path)
+        rows.append({"a": a, "b": b, "decision": decision, "origin": origin,
+                     "time": time.strftime("%Y-%m-%d %H:%M:%S")})
+        _write_log(path, rows)
 
 
 def unlog(path: Path, a: int, b: int) -> None:
     """Retire la dernière décision sur cette paire (annulation)."""
-    rows = load_log(path)
-    for n in range(len(rows) - 1, -1, -1):
-        if _pair_key(int(rows[n]["a"]), int(rows[n]["b"])) == _pair_key(a, b):
-            del rows[n]
-            break
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=LOG_FIELDS)
-        w.writeheader()
-        w.writerows(rows)
+    with _LOCK:
+        rows = load_log(path)
+        for n in range(len(rows) - 1, -1, -1):
+            if _pair_key(int(rows[n]["a"]), int(rows[n]["b"])) == _pair_key(a, b):
+                del rows[n]
+                break
+        _write_log(path, rows)
 
 
 def build_queue(analysis, settings, known_ids: set[int], limit: int = 30, exclude: set | None = None) -> list[dict]:

@@ -108,6 +108,19 @@ def create_server(data: AtlasData, engines: SearchEngines | None = None):
             raise ValueError(f"Œuvre {artwork_id} inconnue dans cette analyse")
         return artwork_id
 
+    def open_artwork_image(artwork_id: int, max_side: int = 1024) -> PILImage.Image:
+        """Ouvre l'image d'une œuvre en RGB (vignette 1024, sinon 256, sinon originale)."""
+        for sz in (1024, 256):
+            t = thumb_path(data.settings.thumbs_dir, artwork_id, sz)
+            if t.exists():
+                with PILImage.open(t) as im:
+                    return im.convert("RGB")
+        src = data.original_path(artwork_id)
+        if src is not None and src.exists():
+            from ..imageio import open_image
+            return open_image(src, target=max_side)
+        raise ValueError(f"Image introuvable pour l'œuvre {artwork_id} (vignettes et originale absentes)")
+
     # ------------------------------------------------------------------ vue d'ensemble
     @server.tool()
     def corpus_overview() -> dict:
@@ -198,12 +211,10 @@ def create_server(data: AtlasData, engines: SearchEngines | None = None):
     def view_artwork(artwork_id: int, size: int = 768):
         """Montre l'image d'une œuvre (côté max 256 à 1024 px)."""
         artwork_id = check(artwork_id)
-        t = thumb_path(data.settings.thumbs_dir, artwork_id, 1024)
-        with PILImage.open(t) as im:
-            im = im.convert("RGB")
-            side = min(max(int(size), 256), 1024)
-            im.thumbnail((side, side))
-            return [f"Œuvre {artwork_id} — {data.label(artwork_id)}", Image(data=_jpeg(im), format="jpeg")]
+        side = min(max(int(size), 256), 1024)
+        im = open_artwork_image(artwork_id, max_side=side)
+        im.thumbnail((side, side))
+        return [f"Œuvre {artwork_id} — {data.label(artwork_id)}", Image(data=_jpeg(im), format="jpeg")]
 
     @server.tool()
     def view_detail(artwork_id: int, x0: float, y0: float, x1: float, y1: float):
@@ -235,12 +246,11 @@ def create_server(data: AtlasData, engines: SearchEngines | None = None):
         sheet = PILImage.new("RGB", (cols * cell, rows_n * (cell + head)), (20, 20, 20))
         draw, font = ImageDraw.Draw(sheet), _font(18)
         for n, i in enumerate(ids):
-            with PILImage.open(thumb_path(data.settings.thumbs_dir, i, 1024)) as im:
-                im = im.convert("RGB")
-                im.thumbnail((cell - 2 * pad, cell - 2 * pad))
-                x, y = (n % cols) * cell, (n // cols) * (cell + head)
-                sheet.paste(im, (x + (cell - im.width) // 2, y + head + (cell - im.height) // 2))
-                draw.text((x + pad, y + 5), f"{n + 1}. n° {i}", fill=(224, 176, 64), font=font)
+            im = open_artwork_image(i, max_side=cell)
+            im.thumbnail((cell - 2 * pad, cell - 2 * pad))
+            x, y = (n % cols) * cell, (n // cols) * (cell + head)
+            sheet.paste(im, (x + (cell - im.width) // 2, y + head + (cell - im.height) // 2))
+            draw.text((x + pad, y + 5), f"{n + 1}. n° {i}", fill=(224, 176, 64), font=font)
         legend = "\n".join(f"{n + 1}. n° {i} — {data.label(i)} (groupe {int(data.clusters[data.row_of[i]]) + 1})"
                            for n, i in enumerate(ids))
         blocks = []
@@ -283,19 +293,18 @@ def create_server(data: AtlasData, engines: SearchEngines | None = None):
         sheet = PILImage.new("RGB", (2 * cell, cell + head), (20, 20, 20))
         draw, font = ImageDraw.Draw(sheet), _font(18)
         for n, (i, key) in enumerate(((a, "box_a"), (b, "box_b"))):
-            with PILImage.open(thumb_path(data.settings.thumbs_dir, i, 1024)) as im:
-                im = im.convert("RGB")
-                im.thumbnail((cell - 2 * pad, cell - 2 * pad))
-                x0, y0 = n * cell + (cell - im.width) // 2, head + (cell - im.height) // 2
-                sheet.paste(im, (x0, y0))
-                draw.text((n * cell + pad, 5), f"{n + 1}. n° {i}", fill=(224, 176, 64), font=font)
-                for z, p in enumerate(pairs):
-                    bx = p[key]
-                    rect = [x0 + bx[0] * im.width, y0 + bx[1] * im.height, x0 + bx[2] * im.width, y0 + bx[3] * im.height]
-                    color = WHY_COLORS[z % len(WHY_COLORS)]
-                    draw.rectangle(rect, outline=color, width=3)
-                    draw.rectangle([rect[0], rect[1], rect[0] + 20, rect[1] + 20], fill=color)
-                    draw.text((rect[0] + 5, rect[1] + 1), str(z + 1), fill=(17, 17, 17), font=font)
+            im = open_artwork_image(i, max_side=cell)
+            im.thumbnail((cell - 2 * pad, cell - 2 * pad))
+            x0, y0 = n * cell + (cell - im.width) // 2, head + (cell - im.height) // 2
+            sheet.paste(im, (x0, y0))
+            draw.text((n * cell + pad, 5), f"{n + 1}. n° {i}", fill=(224, 176, 64), font=font)
+            for z, p in enumerate(pairs):
+                bx = p[key]
+                rect = [x0 + bx[0] * im.width, y0 + bx[1] * im.height, x0 + bx[2] * im.width, y0 + bx[3] * im.height]
+                color = WHY_COLORS[z % len(WHY_COLORS)]
+                draw.rectangle(rect, outline=color, width=3)
+                draw.rectangle([rect[0], rect[1], rect[0] + 20, rect[1] + 20], fill=color)
+                draw.text((rect[0] + 5, rect[1] + 1), str(z + 1), fill=(17, 17, 17), font=font)
         lines = [f"1. n° {a} — {data.label(a)}", f"2. n° {b} — {data.label(b)}",
                  f"Regard « {space} », cases 4 × 4, zones qui se ressemblent le plus (centrées par position et pondérées par l'alignement global) :"]
         lines += [f"  zone {z + 1} : cosinus centré {p['sim']:.2f}, {p['lift']:+.2f} au-dessus de leur ressemblance "

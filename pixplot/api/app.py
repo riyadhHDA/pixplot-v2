@@ -6,6 +6,7 @@ images du catalogue, par identifiant (jamais un chemin fourni par le navigateur)
 
 from __future__ import annotations
 
+import re
 import threading
 from pathlib import Path
 
@@ -74,6 +75,7 @@ class RegionQuery(BaseModel):
 
 
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "testserver"})
+_SAFE_SPACE_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 def _hostname(value: str) -> str:
@@ -99,8 +101,14 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
         if local_only and host not in LOCAL_HOSTS:
             return JSONResponse({"detail": "Hôte refusé : l'Atlas n'accepte que cette machine"}, status_code=403)
         origin = request.headers.get("origin")
-        if request.method in ("POST", "PUT", "PATCH", "DELETE") and origin and origin != "null":
-            same = _hostname(origin) == host and origin.rstrip("/").endswith(request.headers.get("host", ""))
+        if request.method in ("POST", "PUT", "PATCH", "DELETE") and origin is not None:
+            # Refuser aussi « Origin: null » (iframe en bac à sable, data:, file://) : un autre site
+            # peut forger cet en-tête pour tenter une écriture CSRF sur l'Atlas local.
+            same = (
+                origin.strip().lower() != "null"
+                and _hostname(origin) == host
+                and origin.rstrip("/").endswith(request.headers.get("host", ""))
+            )
             if not same:
                 return JSONResponse({"detail": "Requête refusée : elle ne vient pas de l'Atlas"}, status_code=403)
         return await call_next(request)
@@ -231,6 +239,12 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
 
     @app.get("/api/communities/{space}")
     def space_communities(space: str):
+        if not _SAFE_SPACE_RE.fullmatch(space):
+            raise HTTPException(400, "Nom de regard invalide")
+        from ..analysis import communities
+        known = set(data.spaces.runs) | set(communities.available(data.analysis))
+        if space not in known:
+            raise HTTPException(404, f"Pas de groupes Leiden pour « {space} » : lancez `pixplot communities`.")
         key = f"communities:{space}"
         if key not in map_cache:
             out = data.communities_payload(space)
@@ -250,6 +264,12 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
 
     @app.get("/api/layout/{space}")
     def space_layout(space: str):
+        if not _SAFE_SPACE_RE.fullmatch(space):
+            raise HTTPException(400, "Nom de regard invalide")
+        from ..analysis.spacemaps import LOCALMAP_KEY, available_maps
+        known = set(data.spaces.runs) | set(available_maps(data.analysis)) | {LOCALMAP_KEY}
+        if space not in known:
+            raise HTTPException(404, f"Pas de carte pour « {space} » : lancez `pixplot maps`.")
         if space not in map_cache:
             out = data.space_map_payload(space)
             if out is None:
@@ -337,6 +357,7 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
     from ..analysis import pairbench
 
     pairs_file = pairbench.pairs_path(data.settings)
+    pairs_lock = threading.Lock()
 
     @app.get("/api/pairs")
     def pairs_list(ids: str = ""):
@@ -354,8 +375,9 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
         if pair.a not in data.row_of or pair.b not in data.row_of:
             raise HTTPException(404, "Œuvre absente de cette analyse")
         try:
-            p = pairbench.add_pair(pairs_file, pairbench.Pair(pair.a, pair.b, pair.type, "annotée",
-                                                              pair.status, pair.source, pair.note))
+            with pairs_lock:
+                p = pairbench.add_pair(pairs_file, pairbench.Pair(pair.a, pair.b, pair.type, "annotée",
+                                                                  pair.status, pair.source, pair.note))
         except ValueError as exc:
             raise HTTPException(400, str(exc))
         return p.__dict__
@@ -385,22 +407,23 @@ def create_app(data: AtlasData, web_dir: Path = WEB_DIR, engines: SearchEngines 
     def _apply_review(d: ReviewIn, undo: bool = False):
         log = review.log_path(data.settings)
         P = pairbench.Pair
-        if d.decision == "valider":
-            if undo:
-                pairbench.remove_pair(pairs_file, d.a, d.b, d.type)
-                if d.origin == "proposée":
-                    pairbench.add_pair(pairs_file, P(d.a, d.b, d.proposed_type or d.type, "annotée", "proposée", d.source, d.note))
-            else:
-                if d.origin == "proposée" and d.proposed_type and d.proposed_type != d.type:
-                    pairbench.remove_pair(pairs_file, d.a, d.b, d.proposed_type)
-                pairbench.add_pair(pairs_file, P(d.a, d.b, d.type, "annotée", "validée", d.source, d.note))
-        elif d.origin == "proposée":   # rejeter une paire proposée : elle reste, marquée « rejetée »
-            pairbench.add_pair(pairs_file, P(d.a, d.b, d.type, "annotée", "proposée" if undo else "rejetée", d.source, d.note))
-        elif undo:
-            review.unlog(log, d.a, d.b)
-        else:                           # une candidate sans lien : notée pour ne plus revenir
-            review.log_decision(log, d.a, d.b, "pas de lien", d.source)
-        return {"ok": True, "stats": review_stats()}
+        with pairs_lock:
+            if d.decision == "valider":
+                if undo:
+                    pairbench.remove_pair(pairs_file, d.a, d.b, d.type)
+                    if d.origin == "proposée":
+                        pairbench.add_pair(pairs_file, P(d.a, d.b, d.proposed_type or d.type, "annotée", "proposée", d.source, d.note))
+                else:
+                    if d.origin == "proposée" and d.proposed_type and d.proposed_type != d.type:
+                        pairbench.remove_pair(pairs_file, d.a, d.b, d.proposed_type)
+                    pairbench.add_pair(pairs_file, P(d.a, d.b, d.type, "annotée", "validée", d.source, d.note))
+            elif d.origin == "proposée":   # rejeter une paire proposée : elle reste, marquée « rejetée »
+                pairbench.add_pair(pairs_file, P(d.a, d.b, d.type, "annotée", "proposée" if undo else "rejetée", d.source, d.note))
+            elif undo:
+                review.unlog(log, d.a, d.b)
+            else:                           # une candidate sans lien : notée pour ne plus revenir
+                review.log_decision(log, d.a, d.b, "pas de lien", d.source)
+            return {"ok": True, "stats": review_stats()}
 
     @app.post("/api/review")
     def review_decide(d: ReviewIn):

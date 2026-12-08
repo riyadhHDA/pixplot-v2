@@ -22,6 +22,8 @@ classement par similarité cosinus est préservé (à la perte de la PCA près).
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -35,6 +37,25 @@ from ..runs import Run, create_run, list_runs
 GRIDS = (2, 4)
 PCA_DIM = 256
 SEED = 42
+
+
+def _atomic_save_npy(path: Path, arr: np.ndarray) -> None:
+    """Écriture atomique d'un fichier ``.npy`` (temporaire dans le même dossier puis ``os.replace``)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "wb", dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False,
+        ) as f:
+            tmp_path = Path(f.name)
+            np.save(f, arr)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+        tmp_path = None
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
 
 
 def zone_boxes(grids: tuple[int, ...] = GRIDS) -> list[tuple[int, tuple[float, float, float, float]]]:
@@ -103,7 +124,7 @@ def extract_zones(settings, text_run: Run, encoder, batch_images: int = 4, worke
         np.save(run.path / "ids.npy", ids)
         np.lib.format.open_memmap(run.path / "zones.npy", mode="w+", dtype=np.float16,
                                   shape=(len(ids), Z, encoder.dim)).flush()
-        np.save(run.path / "done.npy", np.zeros(len(ids), dtype=bool))
+        _atomic_save_npy(run.path / "done.npy", np.zeros(len(ids), dtype=bool))
         say(f"Nouveau run {run.id} : {len(ids)} œuvres × {Z} zones")
     else:
         run.manifest.update(status="running", resumed=time.strftime("%Y-%m-%dT%H:%M:%S"))
@@ -155,18 +176,18 @@ def extract_zones(settings, text_run: Run, encoder, batch_images: int = 4, worke
                     n_done += len(buf_rows)
                 if time.time() - last_save > 60 or s + 256 >= len(todo):
                     zones.flush()
-                    np.save(run.path / "done.npy", done)
+                    _atomic_save_npy(run.path / "done.npy", done)
                     last_save = time.time()
                     rate = n_done / max(time.time() - t0, 1e-6)
                     left = (len(todo) - s - len(chunk)) / max(rate, 1e-6)
                     say(f"  {int(done.sum())}/{len(ids)} œuvres · {rate * Z:.0f} zones/s · reste ≈ {left / 3600:.1f} h")
     except BaseException as exc:
         zones.flush()
-        np.save(run.path / "done.npy", done)
+        _atomic_save_npy(run.path / "done.npy", done)
         run.fail(exc)
         raise
     zones.flush()
-    np.save(run.path / "done.npy", done)
+    _atomic_save_npy(run.path / "done.npy", done)
     if failed:
         say(f"{len(failed)} images illisibles, laissées hors de l'index : {failed[:20]}{' …' if len(failed) > 20 else ''}")
     run.complete(artworks=int(done.sum()), zones=int(done.sum()) * Z, failed=len(failed),
@@ -198,7 +219,7 @@ def build_zone_index(zone_run: Run, runs_dir: Path | None = None, pca_dim: int =
     sample = np.asarray(Zs[np.sort(sample_rows)], dtype=np.float32).reshape(-1, Zs.shape[2])
     sample = sample[np.linalg.norm(sample, axis=1) > 1e-3]
     say(f"PCA {pca_dim} sur {len(sample)} zones…")
-    pca = PCA(n_components=min(pca_dim, sample.shape[1]), random_state=SEED).fit(sample)
+    pca = PCA(n_components=max(1, min(pca_dim, sample.shape[1], len(sample))), random_state=SEED).fit(sample)
     mean, comps = pca.mean_.astype(np.float32), pca.components_.astype(np.float32)
     explained = float(pca.explained_variance_ratio_.sum())
 
