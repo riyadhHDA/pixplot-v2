@@ -16,8 +16,11 @@ Un corpus = un dossier (`--data`, ou la variable `PIXPLOT_DATA`), **jamais dans 
 <données>/
 ├── catalog.sqlite        le catalogue : une ligne par image, ses étiquettes, ses lieux
 ├── notebook.sqlite       le carnet de recherche
+├── artemis.sqlite        les phrases de spectateurs ArtEmis (FTS5, local seulement)
+├── artemis.json          résumé par œuvre des émotions ArtEmis (local seulement)
 ├── thumbs/               les vignettes
 ├── runs/                 chaque calcul, daté (features/, index/, analysis/, tiles/)
+├── maps/                 cartes statiques JPEG (`pixplot analyze`)
 ├── bench/                paires de référence et rapports des bancs d'essai
 ├── corpus/               les images d'origine (selon l'import)
 ├── fiche_de_donnees.md   la fiche de données (`pixplot corpus --datasheet`)
@@ -73,6 +76,7 @@ groupes, et tout ce qui en dépend), `tiles` (pyramide de tuiles de la carte pri
 | `global.npy` | `float16` (N, D) | un vecteur par œuvre (à renormaliser après lecture) |
 | `regions.npy` | `float16` (N, 21, D) | vecteurs par zone : 1 + 4 + 16 cases (grilles 1 × 1, 2 × 2, 4 × 4) ; modèles à patchs seulement |
 | `status.npy` | `int8` (N) | 0 à faire, 1 fait, 2 échec (raison dans `failures.jsonl`) |
+| `cell_means_4x4.npy` | `float32` (16, D) | moyenne sur le corpus de chaque case 4 × 4, calculée à la demande pour le bouton « Pourquoi ? » (§ 40) |
 | `poses_*.npy` | divers | squelettes du regard « posture » (§ 35) |
 
 Les vecteurs sont écrits avant la marque « fait » : une coupure ne laisse jamais une œuvre marquée
@@ -90,8 +94,11 @@ faite sans vecteur. Un run inachevé reprend où il s'était arrêté.
 | `ids.npy` | `int64` (N) | œuvres de l'analyse |
 | `coords.npy` | `float32` (N, 2) | position sur la carte (UMAP) |
 | `clusters.npy`, `clusters.json` | `int32` (N) ; liste | groupe de chaque œuvre ; description des groupes |
+| `centroids.npy` | `float32` (K, D) | centres des groupes e-means |
+| `hdbscan.npy` | `int32` (N) | familles HDBSCAN quand calculé (`--hdbscan`), −1 = à part |
 | `neighbors.npy`, `neighbor_scores.npy` | `int64` / `float32` (N, k) | identifiants des voisines les plus proches (−1 s'il en manque) et leurs cosinus |
 | `atypicality.npy` | `float32` (N) | 0 = très entourée, 1 = très isolée (rang centile) |
+| `sprites/` | `sheet-*.jpg`, `sprites.json` | planches de vignettes 4096 × 4096 px pour le rendu WebGL (sans tuiles) |
 | `names.json`, `names_iconclass.json` | objet (`source`, `method`, `groups`) | noms de groupes (lexique, Iconclass) |
 | `suspects.json` | objet (`rule`, `counts`, `suspects`) | étiquettes que les voisines contredisent |
 | `doublons.json` | objet (`counts`, `pairs`) | doublons et variantes (SSCD) |
@@ -149,6 +156,11 @@ Les rapports des bancs d'essai (`bench/*_report_*.json`) sont des sorties, pas d
 - `relecture_p737_30.csv` : échantillon de 30 liens `P737` à relire par l'historien, colonnes `source,target,source_qid,target_qid,property,source_dates,target_dates,source_style,target_style,references,verdict,note` (`verdict` vide, rien validé d'office) ;
 - `report_<analyse>.json` : AUC, intervalles de confiance à 95 %, écarts appariés entre regards et scores par paire.
 
+**`<données>/bench/oculometrie/`** (hors git, produit par `pixplot oculometrie`, § 50, source AVAtt) :
+- `oculometrie_report.json` : scores NSS, intervalles de confiance à 95 %, témoins (hasard, biais central, contraste local) pour « Pourquoi ? » et `search_zones` ;
+- `avatt_extra_dino.npz`, `avatt_extra_zones.npz` : cache local des vecteurs des peintures AVAtt absentes du corpus (créé avec `--encode-missing`) ;
+- `planche_pourquoi.jpg`, `planche_search_zones.jpg` : planches visuelles comparant cartes de fixations et zones PixPlot.
+
 ## 6. Le carnet de recherche (`notebook.sqlite`)
 
 Table `entries` : `id`, `created`, `updated`, `kind`, `title`, `note`, `artwork_ids` (liste JSON),
@@ -171,9 +183,10 @@ Table `entries` : `id`, `created`, `updated`, `kind`, `title`, `note`, `artwork_
 
 Un changement incompatible de ce contenu fera passer `format_version` à 2.
 
-## Réactions ArtEmis (`<données>/artemis.sqlite`, local seulement)
+## 8. Réactions ArtEmis (`<données>/artemis.sqlite`, local seulement)
 
 Construit par `pixplot wikiart-noms --artemis <csv>` (usage de recherche non commerciale, jamais dans git) :
 
 - table `reactions` : `id`, `artwork_id`, `emotion`, `utterance` ;
-- table plein texte FTS5 `reactions_fts` (tokenisation `porter unicode61`) pour la recherche dans les phrases de spectateurs.
+- table plein texte FTS5 `reactions_fts` (tokenisation `porter unicode61`) pour la recherche dans les phrases de spectateurs ;
+- `<données>/artemis.json` : résumé par `artwork_id` (`n`, `counts`, `examples`, jusqu'à 3 phrases d'exemple).

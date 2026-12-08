@@ -16,8 +16,11 @@ One corpus = one folder (`--data`, or the `PIXPLOT_DATA` variable), **never in g
 <data>/
 ├── catalog.sqlite        the catalogue: one row per image, its labels, its places
 ├── notebook.sqlite       the research notebook
+├── artemis.sqlite        ArtEmis spectator utterances (FTS5, local only)
+├── artemis.json          per-work summary of ArtEmis emotions (local only)
 ├── thumbs/               thumbnails
 ├── runs/                 every computation, dated (features/, index/, analysis/, tiles/)
+├── maps/                 static JPEG maps (`pixplot analyze`)
 ├── bench/                reference pairs and benchmark reports
 ├── corpus/               the original images (depending on the import)
 ├── fiche_de_donnees.md   the datasheet (`pixplot corpus --datasheet`, in French)
@@ -73,6 +76,7 @@ groups, and everything that depends on them), `tiles` (precomputed tile pyramid 
 | `global.npy` | `float16` (N, D) | one vector per work (renormalise after reading) |
 | `regions.npy` | `float16` (N, 21, D) | vectors per zone: 1 + 4 + 16 cells (1 × 1, 2 × 2, 4 × 4 grids); patch models only |
 | `status.npy` | `int8` (N) | 0 to do, 1 done, 2 failed (reason in `failures.jsonl`) |
+| `cell_means_4x4.npy` | `float32` (16, D) | corpus mean of each 4 × 4 cell, computed on demand for the "Why?" button (§ 40) |
 | `poses_*.npy` | various | skeletons of the "posture" regard (§ 35) |
 
 Vectors are written before the "done" mark: an interruption never leaves a work marked done without
@@ -90,8 +94,11 @@ for zones described by words.
 | `ids.npy` | `int64` (N) | works in the analysis |
 | `coords.npy` | `float32` (N, 2) | position on the map (UMAP) |
 | `clusters.npy`, `clusters.json` | `int32` (N); list | group of each work; description of the groups |
+| `centroids.npy` | `float32` (K, D) | e-means group centroids |
+| `hdbscan.npy` | `int32` (N) | HDBSCAN families when computed (`--hdbscan`), −1 = isolated |
 | `neighbors.npy`, `neighbor_scores.npy` | `int64` / `float32` (N, k) | identifiers of the nearest neighbours (−1 if missing) and their cosines |
 | `atypicality.npy` | `float32` (N) | 0 = well surrounded, 1 = very isolated (centile rank) |
+| `sprites/` | `sheet-*.jpg`, `sprites.json` | 4096 × 4096 px thumbnail sheets for WebGL rendering (when tiles are not used) |
 | `names.json`, `names_iconclass.json` | object (`source`, `method`, `groups`) | group names (lexicon, Iconclass) |
 | `suspects.json` | object (`rule`, `counts`, `suspects`) | labels contradicted by the neighbours |
 | `doublons.json` | object (`counts`, `pairs`) | duplicates and variants (SSCD) |
@@ -150,6 +157,11 @@ Benchmark reports (`bench/*_report_*.json`) are outputs, not stable formats.
 - `relecture_p737_30.csv`: 30 sampled `P737` links for historian review, columns `source,target,source_qid,target_qid,property,source_dates,target_dates,source_style,target_style,references,verdict,note` (`verdict` left empty, nothing pre-validated);
 - `report_<analysis>.json`: AUCs, 95% confidence intervals, paired differences across regards and per-pair scores.
 
+**`<data>/bench/oculometrie/`** (never in git, written by `pixplot oculometrie`, § 50, AVAtt source):
+- `oculometrie_report.json`: NSS scores, 95% confidence intervals, baselines (chance, centre bias, local contrast) for "Why?" and `search_zones`;
+- `avatt_extra_dino.npz`, `avatt_extra_zones.npz`: local cache of vectors for AVAtt paintings missing from the corpus (created with `--encode-missing`);
+- `planche_pourquoi.jpg`, `planche_search_zones.jpg`: visual plates comparing human fixation maps and PixPlot boxes.
+
 ## 6. The research notebook (`notebook.sqlite`)
 
 Table `entries`: `id`, `created`, `updated`, `kind`, `title`, `note`, `artwork_ids` (JSON list),
@@ -172,9 +184,10 @@ Table `entries`: `id`, `created`, `updated`, `kind`, `title`, `note`, `artwork_i
 
 An incompatible change to this content will bump `format_version` to 2.
 
-## ArtEmis reactions (`<data>/artemis.sqlite`, local only)
+## 8. ArtEmis reactions (`<data>/artemis.sqlite`, local only)
 
 Built by `pixplot wikiart-noms --artemis <csv>` (non-commercial research use, never in git):
 
 - table `reactions`: `id`, `artwork_id`, `emotion`, `utterance`;
-- FTS5 full-text table `reactions_fts` (`porter unicode61` tokenizer) for searching spectator utterances.
+- FTS5 full-text table `reactions_fts` (`porter unicode61` tokenizer) for searching spectator utterances;
+- `<data>/artemis.json`: per-`artwork_id` summary (`n`, `counts`, `examples`, up to 3 sample utterances).
